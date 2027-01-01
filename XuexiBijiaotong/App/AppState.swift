@@ -22,6 +22,7 @@ final class AppState: ObservableObject {
     @Published var lastSyncAt: Date?
     @Published var errorText: String?
     @Published var booting = true
+    @Published var themeMode: ThemeMode
     @Published var serverAddress: String {
         didSet { api.baseURLString = serverAddress }
     }
@@ -36,6 +37,7 @@ final class AppState: ObservableObject {
     }
 
     init() {
+        themeMode = ThemeMode.stored
         serverAddress = APIClient.shared.baseURLString
         lastSyncAt = UserDefaults.standard.object(forKey: Keys.syncAt) as? Date
         subjects = store.load("subjects", as: [Subject].self) ?? []

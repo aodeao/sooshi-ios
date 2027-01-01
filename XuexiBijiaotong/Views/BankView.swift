@@ -73,6 +73,11 @@ struct BankView: View {
             if !picking {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
+                        Button { picking = true; selected.removeAll() } label: {
+                            PillLabel(title: "选择", icon: "checklist", small: true)
+                        }
+                        .buttonStyle(.plain)
+
                         Button { showRedeem = true } label: {
                             PillLabel(title: "使用分享码", icon: "gift", small: true)
                         }
@@ -85,11 +90,6 @@ struct BankView: View {
 
                         Button { showNew = true } label: {
                             PillLabel(title: "新建科目", icon: "plus", prominent: true, small: true)
-                        }
-                        .buttonStyle(.plain)
-
-                        Button { picking = true; selected.removeAll() } label: {
-                            PillLabel(title: "选择", icon: "checklist", small: true)
                         }
                         .buttonStyle(.plain)
                     }

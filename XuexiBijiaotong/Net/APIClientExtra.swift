@@ -132,6 +132,49 @@ extension APIClient {
         let (data, _) = try await perform("/api/redeem", method: "POST", body: ["code": code])
         return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
     }
+
+    // MARK: - 小工具
+
+    /// 网页 tools.html 那套：上传一个 .html 当工具，服务端存文件并登记
+    func uploadTool(filename: String, content: String) async throws {
+        _ = try await perform("/api/tools/upload", method: "POST",
+                              body: ["filename": filename, "content": content])
+    }
+
+    func deleteTool(id: Int) async throws {
+        _ = try await perform("/api/tools/\(id)", method: "DELETE")
+    }
+
+    // MARK: - 导出
+
+    /// 整库导出（网页 me.html 那个「导出题库」），拿到本地 JSON 再走分享面板
+    func exportDecks(to directory: URL) async throws -> URL {
+        guard let url = URL(string: baseURLString + "/api/export") else { throw APIError.badURL }
+        var req = URLRequest(url: url)
+        if let sid { req.setValue("sid=\(sid)", forHTTPHeaderField: "Cookie") }
+
+        let (tmp, resp) = try await session.download(for: req)
+        guard let http = resp as? HTTPURLResponse, http.statusCode < 400 else {
+            throw APIError.http((resp as? HTTPURLResponse)?.statusCode ?? 0, "导出失败")
+        }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let dest = directory.appendingPathComponent("study-export.json")
+        if FileManager.default.fileExists(atPath: dest.path) {
+            try? FileManager.default.removeItem(at: dest)
+        }
+        try FileManager.default.moveItem(at: tmp, to: dest)
+        return dest
+    }
+
+    // MARK: - AI 是否已绑 key（决定提示文案，不弹窗）
+
+    func aiReady() async -> Bool {
+        guard let (data, _) = try? await perform("/api/ai/config") else { return false }
+        guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return false }
+        let cfg = (obj["config"] as? [String: Any]) ?? obj
+        let key = (cfg["api_key_masked"] as? String) ?? (cfg["apiKey"] as? String) ?? (cfg["api_key"] as? String) ?? ""
+        return !key.isEmpty
+    }
 }
 
 /* 下载目录：都丢到 App 的 Documents/downloads 下，方便用文件 App 或分享面板取走 */

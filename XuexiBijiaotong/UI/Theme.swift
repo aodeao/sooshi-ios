@@ -50,3 +50,35 @@ enum Theme {
                        startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
+
+/* 外观主题：跟网页 settings.html 那三档一致（亮色 / 暗色 / 随时间）。
+   iOS 跟不了「随时间」的自动换，这里 auto 就交给系统（跟随系统深浅色）。 */
+enum ThemeMode: String, CaseIterable, Identifiable {
+    case auto, light, dark
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .auto: return "跟随系统"
+        case .light: return "亮色"
+        case .dark: return "暗色"
+        }
+    }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .auto: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+
+    static var stored: ThemeMode {
+        ThemeMode(rawValue: UserDefaults.standard.string(forKey: "theme.mode") ?? "auto") ?? .auto
+    }
+
+    func save() {
+        UserDefaults.standard.set(rawValue, forKey: "theme.mode")
+    }
+}

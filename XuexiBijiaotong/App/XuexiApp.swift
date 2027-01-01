@@ -36,6 +36,7 @@ struct RootView: View {
                 HomeView()
             }
         }
+        .preferredColorScheme(app.themeMode.colorScheme)
         .task {
             await app.restoreSession()
             await app.sync(force: false)

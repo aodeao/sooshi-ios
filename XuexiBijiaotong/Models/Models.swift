@@ -6,6 +6,34 @@ import Foundation
 struct SessionUser: Codable, Equatable, Identifiable {
     let id: Int
     let username: String
+    var nickname: String = ""
+    var avatar: String = ""
+    var createdAt: Int = 0
+
+    enum CodingKeys: String, CodingKey {
+        case id, username, nickname, avatar
+        case createdAt = "created_at"
+    }
+
+    init(id: Int, username: String, nickname: String = "", avatar: String = "", createdAt: Int = 0) {
+        self.id = id
+        self.username = username
+        self.nickname = nickname
+        self.avatar = avatar
+        self.createdAt = createdAt
+    }
+
+    /* 网页那边昵称为空就显示用户名 */
+    var displayName: String { nickname.isEmpty ? username : nickname }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decode(Int.self, forKey: .id)) ?? 0
+        username = (try? c.decode(String.self, forKey: .username)) ?? ""
+        nickname = (try? c.decode(String.self, forKey: .nickname)) ?? ""
+        avatar = (try? c.decode(String.self, forKey: .avatar)) ?? ""
+        createdAt = (try? c.decode(Int.self, forKey: .createdAt)) ?? 0
+    }
 }
 
 struct Subject: Codable, Identifiable, Equatable {
@@ -204,8 +232,13 @@ struct StudyTool: Codable, Identifiable, Equatable {
     var desc: String
     var file: String
     var owner: String
+    var url: String
+    var shared: Bool
+    var mine: Bool
+    var code: String
+    var from: String
 
-    enum CodingKeys: String, CodingKey { case id, title, desc, file, owner }
+    enum CodingKeys: String, CodingKey { case id, title, desc, file, owner, url, shared, mine, code, from }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -214,6 +247,11 @@ struct StudyTool: Codable, Identifiable, Equatable {
         desc = (try? c.decode(String.self, forKey: .desc)) ?? ""
         file = (try? c.decode(String.self, forKey: .file)) ?? ""
         owner = (try? c.decode(String.self, forKey: .owner)) ?? ""
+        url = (try? c.decode(String.self, forKey: .url)) ?? ""
+        shared = (try? c.decode(Bool.self, forKey: .shared)) ?? false
+        mine = (try? c.decode(Bool.self, forKey: .mine)) ?? false
+        code = (try? c.decode(String.self, forKey: .code)) ?? ""
+        from = (try? c.decode(String.self, forKey: .from)) ?? ""
     }
 }
 
