@@ -380,10 +380,15 @@ struct PracticeRunView: View {
         }
         .sheet(isPresented: $showCard) {
             AnswerCardSheet(items: items, marked: marked, checked: checked,
-                            currentIndex: idx, isExam: isExam) { target in
-                showCard = false
-                idx = target
-            }
+                            currentIndex: idx, isExam: isExam,
+                            onPick: { target in
+                                showCard = false
+                                idx = target
+                            },
+                            onSubmit: {
+                                showCard = false
+                                Task { await submitAll() }
+                            })
             .presentationDetents([.medium, .large])
         }
         .navigationDestination(isPresented: $showResult) {
@@ -684,43 +689,35 @@ struct PracticeRunView: View {
 
     private func bottomBar(_ item: AttemptItem) -> some View {
         HStack(spacing: 10) {
+            /* 三个按钮同一个样子，不分主次 */
             Button { showCard = true } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "square.grid.3x3.fill").font(.system(size: 12, weight: .semibold))
-                    Text("答题卡").font(.system(size: 14, weight: .semibold))
-                }
-                .foregroundStyle(Theme.primary)
-                .frame(width: 104, height: 48)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Theme.primary.opacity(0.25), lineWidth: 1))
+                barLabel("答题卡", icon: "square.grid.3x3.fill")
             }
             .buttonStyle(.plain)
+
+            if !isExam {
+                Button { Task { await submitOne(item) } } label: {
+                    barLabel(checked[item.id] == nil ? "完成" : "已交", icon: "checkmark")
+                }
+                .buttonStyle(.plain)
+                .disabled(busy || checked[item.id] != nil)
+            }
 
             Button { Task { await primaryAction(item) } } label: {
                 Group {
                     if busy {
-                        ProgressView().tint(.white)
+                        ProgressView()
                     } else {
-                        Text(mainTitle(item)).font(.system(size: 16, weight: .bold))
+                        Text(mainTitle(item))
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Theme.primary)
                     }
                 }
-                .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 48)
-                .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(busy)
-
-            Button { Task { await submitAll() } } label: {
-                Text("完成")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Theme.primary)
-                    .frame(width: 66, height: 48)
-                    .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Theme.primary.opacity(0.22), lineWidth: 1))
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Theme.primary.opacity(0.28), lineWidth: 1))
             }
             .buttonStyle(.plain)
             .disabled(busy)
@@ -731,11 +728,23 @@ struct PracticeRunView: View {
         .background(.ultraThinMaterial)
     }
 
+    private func barLabel(_ title: String, icon: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon).font(.system(size: 12, weight: .semibold))
+            Text(title).font(.system(size: 14, weight: .semibold))
+        }
+        .foregroundStyle(Theme.primary)
+        .frame(width: 104, height: 48)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(Theme.primary.opacity(0.28), lineWidth: 1))
+    }
+
     private func mainTitle(_ item: AttemptItem) -> String {
         if isExam {
             return idx + 1 < items.count ? "下一题" : "交卷"
         }
-        return idx + 1 < items.count ? "下一题" : "查看结果"
+        return idx + 1 < items.count ? "下一题" : "提交"
     }
 
     private var answeredCount: Int {
@@ -763,30 +772,25 @@ struct PracticeRunView: View {
             }
             return
         }
-
-        if checked[item.id] != nil {
-            if idx + 1 < items.count { idx += 1; resetAI() } else { await finish() }
-            return
+        if idx + 1 < items.count {
+            idx += 1
+            resetAI()
+        } else {
+            await submitAll()
         }
-
-        /* 一题都没答：点「下一题」就是直接跳过，不判分 */
-        if answerFor(item).trimmingCharacters(in: .whitespaces).isEmpty {
-            if idx + 1 < items.count { idx += 1; resetAI() } else { await finish() }
-            return
-        }
-
-        /* 已经选了选项/写了答案：先存下来判分，停一下让他看到对错，再自动下一题 */
-        await check(item)
-        guard checked[item.id] != nil else { return }
-        try? await Task.sleep(nanoseconds: 900_000_000)
-        if idx + 1 < items.count { idx += 1; resetAI() }
     }
 
-    /// 选项再点一下（第二次）＝ 确认这题（判分，停在这儿看答案、解析和译文）
-    private func autoNext(_ item: AttemptItem) async {
-        guard checked[item.id] == nil, item.type != "multi" else { return }
+    /// 完成：把这一题交掉（判分停在这儿看解析、译文），就是双击选项那一下
+    private func submitOne(_ item: AttemptItem) async {
+        guard checked[item.id] == nil else { return }
         guard !answerFor(item).trimmingCharacters(in: .whitespaces).isEmpty else { return }
         await check(item)
+    }
+
+    /// 选项再点一下（第二次）＝ 交这题
+    private func autoNext(_ item: AttemptItem) async {
+        guard item.type != "multi" else { return }
+        await submitOne(item)
     }
 
     private func check(_ item: AttemptItem) async {
@@ -1077,6 +1081,7 @@ struct AnswerCardSheet: View {
     let currentIndex: Int
     let isExam: Bool
     var onPick: (Int) -> Void
+    var onSubmit: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
 
@@ -1125,6 +1130,21 @@ struct AnswerCardSheet: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("关闭") { dismiss() }
                 }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button { onSubmit() } label: {
+                    Text(isExam ? "交卷" : "提交本套")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 46)
+                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+                .padding(.bottom, 8)
+                .background(.ultraThinMaterial)
             }
         }
     }

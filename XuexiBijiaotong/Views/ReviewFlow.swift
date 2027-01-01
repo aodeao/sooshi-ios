@@ -323,10 +323,15 @@ struct ReviewRunView: View {
         }
         .sheet(isPresented: $showCard) {
             ReviewCardSheet(items: items, marked: marked, grades: grades,
-                            revealed: revealed, currentIndex: idx) { target in
-                showCard = false
-                idx = target
-            }
+                            revealed: revealed, currentIndex: idx,
+                            onPick: { target in
+                                showCard = false
+                                idx = target
+                            },
+                            onSubmit: {
+                                showCard = false
+                                idx = items.count
+                            })
             .presentationDetents([.medium, .large])
         }
     }
@@ -632,44 +637,27 @@ struct ReviewRunView: View {
 
             HStack(spacing: 10) {
                 Button { showCard = true } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "square.grid.3x3.fill").font(.system(size: 12, weight: .semibold))
-                        Text("答题卡").font(.system(size: 14, weight: .semibold))
-                    }
-                    .foregroundStyle(Theme.primary)
-                    .frame(width: 104, height: 48)
-                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Theme.primary.opacity(0.25), lineWidth: 1))
+                    barLabel("答题卡", icon: "square.grid.3x3.fill")
                 }
                 .buttonStyle(.plain)
+
+                Button { reveal(item) } label: {
+                    barLabel(revealed.contains(item.id) ? "已看答案" : "完成", icon: "checkmark")
+                }
+                .buttonStyle(.plain)
+                .disabled(revealed.contains(item.id))
 
                 Button {
-                    if revealed.contains(item.id) {
-                        next()
-                    } else {
-                        revealed.insert(item.id)
-                    }
+                    if idx + 1 < items.count { next() } else { idx = items.count }
                 } label: {
-                    Text(revealed.contains(item.id)
-                         ? (idx + 1 < items.count ? "下一题" : "这一轮结束")
-                         : "显示答案")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(.white)
+                    Text(idx + 1 < items.count ? "下一题" : "提交")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.primary)
                         .frame(maxWidth: .infinity)
                         .frame(height: 48)
-                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(.plain)
-
-                Button { idx = items.count } label: {
-                    Text("完成")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Theme.primary)
-                        .frame(width: 66, height: 48)
-                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(Theme.primary.opacity(0.22), lineWidth: 1))
+                            .strokeBorder(Theme.primary.opacity(0.28), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
             }
@@ -680,18 +668,21 @@ struct ReviewRunView: View {
         .background(.ultraThinMaterial)
     }
 
-    private func loadExplain(_ item: ReviewItem) async {
-        guard !explainBusy else { return }
-        explainBusy = true
-        defer { explainBusy = false }
-        do {
-            let text = try await app.api.aiAsk(
-                questionId: item.id,
-                question: "这题的正确答案是「\(item.answer)」。请按得分点讲这道题的解析：为什么这个答案是对的，易错点在哪，用三到五句话说清楚。")
-            explainText[item.id] = text.isEmpty ? "AI 这次没写出来，再点一次试试" : text
-        } catch {
-            explainText[item.id] = "AI 解析失败：\(error.localizedDescription)"
+    private func barLabel(_ title: String, icon: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon).font(.system(size: 12, weight: .semibold))
+            Text(title).font(.system(size: 14, weight: .semibold))
         }
+        .foregroundStyle(Theme.primary)
+        .frame(width: 104, height: 48)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(Theme.primary.opacity(0.28), lineWidth: 1))
+    }
+
+    private func reveal(_ item: ReviewItem) {
+        revealed.insert(item.id)
+        if !item.translation.isEmpty { translationOpen.insert(item.id) }
     }
 
     private func judge(_ item: ReviewItem) async {
@@ -777,6 +768,7 @@ struct ReviewCardSheet: View {
     let revealed: Set<Int>
     let currentIndex: Int
     var onPick: (Int) -> Void
+    var onSubmit: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
 
@@ -824,6 +816,21 @@ struct ReviewCardSheet: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("关闭") { dismiss() }
                 }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button { onSubmit() } label: {
+                    Text("提交本轮")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 46)
+                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+                .padding(.bottom, 8)
+                .background(.ultraThinMaterial)
             }
         }
     }
