@@ -569,6 +569,17 @@ struct ReviewRunView: View {
                         .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(.plain)
+
+                Button { idx = items.count } label: {
+                    Text("完成")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(Theme.primary)
+                        .frame(width: 66, height: 48)
+                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Theme.primary.opacity(0.22), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 16)
