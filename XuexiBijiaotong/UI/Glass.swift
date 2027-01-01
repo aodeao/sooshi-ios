@@ -32,7 +32,7 @@ private struct GlassSurface<S: Shape>: ViewModifier {
         } else {
             content
                 .background(Theme.surface, in: shape)
-                .overlay(shape.strokeBorder(Theme.line, lineWidth: 1))
+                .overlay(shape.stroke(Theme.line, lineWidth: 1))
                 .shadow(color: Color.black.opacity(0.05), radius: 10, y: 4)
         }
     }

@@ -112,7 +112,7 @@ struct MeView: View {
                         saved = true
                         Task { await app.sync(force: true) }
                     } label: {
-                        PillLabel(title: saved ? "已保存并同步" : "保存地址", small: true, prominent: true)
+                        PillLabel(title: saved ? "已保存并同步" : "保存地址", prominent: true, small: true)
                     }
                     .buttonStyle(.plain)
                     .disabled(server.trimmingCharacters(in: .whitespaces).isEmpty)

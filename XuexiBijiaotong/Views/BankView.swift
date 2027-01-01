@@ -38,7 +38,7 @@ struct BankView: View {
             .sheet(isPresented: $showTpl) {
                 TemplateSheet { say($0, bad: $1) }
             }
-            .confirmationDialog("删掉选中的科目？", isPresented: $confirmDelete, titleVisibility: .visible) {
+            .confirmationDialog("删掉选中的科目？", isPresented: $confirmDelete, titleVisibility: Visibility.visible) {
                 Button("删掉 \(selected.count) 个科目", role: .destructive) { Task { await doDelete() } }
                 Button("取消", role: .cancel) {}
             } message: {

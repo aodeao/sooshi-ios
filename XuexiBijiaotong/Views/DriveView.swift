@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import QuickLook
 import UniformTypeIdentifiers
 
 /* 云盘：照网页 drive.html —— 「🎁 使用分享码」「＋ 上传文件」、
@@ -13,7 +14,7 @@ struct DriveView: View {
     @State private var rendering = false
     @State private var toast = ""
     @State private var toastBad = false
-    @State private var preview: URL?
+    @State private var previewItem: PreviewItem?
     @State private var confirmDelete: DriveFile?
 
     var body: some View {
@@ -47,11 +48,14 @@ struct DriveView: View {
             .sheet(isPresented: $showRedeem) {
                 RedeemSheet(mode: "YP") { ok, message in say(message, bad: !ok) }
             }
-            .quickLookPreview($preview)
+            .sheet(item: $previewItem) { item in
+                QuickLookView(url: item.url)
+                    .ignoresSafeArea()
+            }
             .confirmationDialog("删除这个文件？", isPresented: Binding(
                 get: { confirmDelete != nil },
                 set: { if !$0 { confirmDelete = nil } }
-            ), titleVisibility: .visible) {
+            ), titleVisibility: Visibility.visible) {
                 Button("删除", role: .destructive) {
                     if let file = confirmDelete { Task { await remove(file) } }
                 }
@@ -157,7 +161,7 @@ struct DriveView: View {
 
                         HStack(spacing: 8) {
                             Button { Task { await open(file) } } label: {
-                                PillLabel(title: "打开", small: true, prominent: true)
+                                PillLabel(title: "打开", prominent: true, small: true)
                             }
                             .buttonStyle(.plain)
                             Button { Task { await save(file) } } label: {
@@ -204,7 +208,7 @@ struct DriveView: View {
     private func open(_ file: DriveFile) async {
         do {
             let url = try await app.api.downloadDrive(id: file.id, to: StudyFiles.downloads, filename: file.name)
-            preview = url
+            previewItem = PreviewItem(url: url)
         } catch {
             say(error.localizedDescription, bad: true)
         }
@@ -214,7 +218,7 @@ struct DriveView: View {
         do {
             let url = try await app.api.downloadDrive(id: file.id, to: StudyFiles.downloads, filename: file.name)
             say("已存到「文件 App → 学习比较通 → downloads」", bad: false)
-            preview = url
+            previewItem = PreviewItem(url: url)
         } catch {
             say(error.localizedDescription, bad: true)
         }
@@ -263,5 +267,36 @@ struct DriveView: View {
         f.locale = Locale(identifier: "zh_CN")
         f.dateFormat = "MM-dd HH:mm"
         return f.string(from: date)
+    }
+}
+
+/* 预览用的包装：URL 本身不是 Identifiable，套一层方便 sheet(item:) 驱动 */
+struct PreviewItem: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+struct QuickLookView: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> QLPreviewController {
+        let controller = QLPreviewController()
+        controller.dataSource = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ uiViewController: QLPreviewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(url: url) }
+
+    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+        let url: URL
+        init(url: URL) { self.url = url }
+
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+
+        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
+            url as NSURL
+        }
     }
 }
