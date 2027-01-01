@@ -262,6 +262,7 @@ struct ReviewRunView: View {
     @State private var translationOpen: Set<Int> = []
     @State private var explainText: [Int: String] = [:]
     @State private var explainBusy = false
+    @State private var reviewPicks: [Int: Set<String>] = [:]
     @State private var reviewAnswers: [Int: String] = [:]
     @State private var reviewCloze: [Int: [String]] = [:]
     @State private var passageTransOpen: Set<Int> = []
@@ -437,25 +438,57 @@ struct ReviewRunView: View {
                 if !item.displayOptions.isEmpty {
                     VStack(spacing: 8) {
                         ForEach(item.displayOptions) { option in
-                            let isAnswer = revealed.contains(item.id) && item.answer.contains(option.key)
-                            HStack(alignment: .top, spacing: 10) {
-                                Text(option.key.isEmpty ? "·" : option.key)
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(isAnswer ? .white : Theme.primary)
-                                    .frame(width: 24, height: 24)
-                                    .background(isAnswer ? Theme.accent : Theme.primarySoft, in: Circle())
-                                Text(option.text)
-                                    .font(.system(size: 15))
-                                    .foregroundStyle(Theme.text)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Spacer()
+                            let shown = revealed.contains(item.id)
+                            let isAnswer = shown && item.answer.contains(option.key)
+                            let mine = reviewPicks[item.id]?.contains(option.key) ?? false
+                            let wrongPick = shown && mine && !isAnswer
+                            Button {
+                                guard !shown else { return }
+                                var set = reviewPicks[item.id] ?? []
+                                if item.type == "multi" {
+                                    if set.contains(option.key) { set.remove(option.key) } else { set.insert(option.key) }
+                                } else {
+                                    set = [option.key]
+                                }
+                                reviewPicks[item.id] = set
+                            } label: {
+                                HStack(alignment: .top, spacing: 10) {
+                                    Text(option.key.isEmpty ? "·" : option.key)
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundStyle(isAnswer || wrongPick || mine ? .white : Theme.primary)
+                                        .frame(width: 24, height: 24)
+                                        .background(isAnswer ? Theme.accent
+                                                    : (wrongPick ? Theme.danger
+                                                       : (mine ? Theme.primary : Theme.primarySoft)),
+                                                    in: Circle())
+                                    Text(option.text)
+                                        .font(.system(size: 15))
+                                        .foregroundStyle(Theme.text)
+                                        .multilineTextAlignment(.leading)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Spacer()
+                                    if wrongPick {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .font(.system(size: 12)).foregroundStyle(Theme.danger)
+                                    } else if isAnswer {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.system(size: 12)).foregroundStyle(Theme.accent)
+                                    }
+                                }
+                                .padding(11)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(isAnswer ? Theme.accentSoft
+                                            : (wrongPick ? Theme.dangerSoft
+                                               : (mine ? Theme.primarySoft : Theme.surface2)),
+                                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(isAnswer ? Theme.accent.opacity(0.45)
+                                                  : (wrongPick ? Theme.danger.opacity(0.45)
+                                                     : (mine ? Theme.primary.opacity(0.5) : Theme.line)),
+                                                  lineWidth: 1))
                             }
-                            .padding(11)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(isAnswer ? Theme.accentSoft : Theme.surface2,
-                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(isAnswer ? Theme.accent.opacity(0.45) : Theme.line, lineWidth: 1))
+                            .buttonStyle(.plain)
+                            .disabled(shown)
                         }
                     }
                 }
