@@ -2,14 +2,18 @@ import Foundation
 import SwiftUI
 
 /* 全局状态 + 同步引擎。
-   同步口径与 Windows 版一致：登录后、启动时、回到前台各拉一次，5 分钟内不重复拉；
-   拉的是科目、卡组、每卷题目、云盘清单、小工具清单，全部落本地缓存，界面上没有手动同步按钮。
+   同步口径与网页版一致：登录后、启动时、回到前台各拉一次，5 分钟内不重复拉；
+   拉的是统计、科目（含全站共享）、卡组、每卷题目、云盘清单与总占用、小工具，全部落本地缓存，
+   界面上没有手动同步按钮。
    标注 ObservableObject 即可，所有触发点都在主线程（视图 task / 后台任务回调）。 */
 final class AppState: ObservableObject {
     @Published var session: SessionUser?
     @Published var subjects: [Subject] = []
     @Published var decks: [Deck] = []
     @Published var driveFiles: [DriveFile] = []
+    @Published var driveTotal = 0
+    @Published var sharedBucket = SharedBucket()
+    @Published var stats = Stats()
     @Published var tools: [StudyTool] = []
     @Published var marks: [String: LocalMark] = [:]
 
@@ -22,7 +26,7 @@ final class AppState: ObservableObject {
         didSet { api.baseURLString = serverAddress }
     }
 
-    private let api = APIClient.shared
+    let api = APIClient.shared
     private let store = LocalStore.shared
     private var questionsCache: [Int: [Question]] = [:]
 
@@ -79,6 +83,9 @@ final class AppState: ObservableObject {
         subjects = []
         decks = []
         driveFiles = []
+        driveTotal = 0
+        sharedBucket = SharedBucket()
+        stats = Stats()
         tools = []
         questionsCache = [:]
         marks = [:]
@@ -103,8 +110,11 @@ final class AppState: ObservableObject {
         }
 
         do {
+            syncText = "同步统计…"
+            let newStats = (try? await api.stats()) ?? stats
+
             syncText = "同步科目…"
-            let newSubjects = try await api.subjects()
+            let (newSubjects, sharedNow) = try await api.subjectsPage()
 
             syncText = "同步卡组…"
             let newDecks = try await api.decks()
@@ -123,7 +133,7 @@ final class AppState: ObservableObject {
             }
 
             syncText = "同步云盘…"
-            let files = (try? await api.drive()) ?? driveFiles
+            let (files, total) = (try? await api.drivePage()) ?? (driveFiles, driveTotal)
 
             syncText = "同步小工具…"
             let toolList = (try? await api.tools()) ?? tools
@@ -131,6 +141,9 @@ final class AppState: ObservableObject {
             subjects = newSubjects
             decks = newDecks
             driveFiles = files
+            driveTotal = total
+            sharedBucket = sharedNow
+            stats = newStats
             tools = toolList
             questionsCache = fresh
 
@@ -150,6 +163,20 @@ final class AppState: ObservableObject {
     @MainActor
     func backgroundSync() async {
         await sync(force: true)
+    }
+
+    // MARK: - 分享码
+
+    @MainActor
+    func redeem(code: String) async -> (Bool, String) {
+        do {
+            let r = try await api.redeem(code: code)
+            await sync(force: true)
+            let name = (r["name"] as? String) ?? ""
+            return (true, name.isEmpty ? "领取成功" : "领到了：\(name)")
+        } catch {
+            return (false, error.localizedDescription)
+        }
     }
 
     // MARK: - 题目

@@ -21,7 +21,7 @@ enum APIError: LocalizedError {
 final class APIClient {
     static let shared = APIClient()
 
-    private let session: URLSession
+    let session: URLSession
     private(set) var sid: String?
     private(set) var username: String?
 
@@ -59,7 +59,7 @@ final class APIClient {
 
     // MARK: - 核心请求
 
-    private func perform(_ path: String,
+    func perform(_ path: String,
                          method: String = "GET",
                          body: [String: Any]? = nil,
                          query: [URLQueryItem] = []) async throws -> (Data, HTTPURLResponse) {
@@ -89,14 +89,14 @@ final class APIClient {
         return (data, http)
     }
 
-    private func object(_ data: Data) throws -> [String: Any] {
+    func object(_ data: Data) throws -> [String: Any] {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw APIError.decoding("不是 JSON 对象")
         }
         return obj
     }
 
-    private func array<T: Decodable>(_ data: Data, key: String, as type: T.Type) throws -> [T] {
+    func array<T: Decodable>(_ data: Data, key: String, as type: T.Type) throws -> [T] {
         let obj = try object(data)
         guard let raw = obj[key] else { return [] }
         let encoded = try JSONSerialization.data(withJSONObject: raw)

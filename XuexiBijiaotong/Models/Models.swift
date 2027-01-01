@@ -170,8 +170,14 @@ struct DriveFile: Codable, Identifiable, Equatable {
     var owner: String
     var shared: Bool
     var mine: Bool
+    var code: String
+    var from: String
+    var createdAt: Int
 
-    enum CodingKeys: String, CodingKey { case id, name, ext, size, owner, shared, mine }
+    enum CodingKeys: String, CodingKey {
+        case id, name, ext, size, owner, shared, mine, code, from
+        case createdAt = "created_at"
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -182,6 +188,9 @@ struct DriveFile: Codable, Identifiable, Equatable {
         owner = (try? c.decode(String.self, forKey: .owner)) ?? ""
         shared = (try? c.decode(Bool.self, forKey: .shared)) ?? false
         mine = (try? c.decode(Bool.self, forKey: .mine)) ?? false
+        code = (try? c.decode(String.self, forKey: .code)) ?? ""
+        from = (try? c.decode(String.self, forKey: .from)) ?? ""
+        createdAt = (try? c.decode(Int.self, forKey: .createdAt)) ?? 0
     }
 
     var sizeText: String {
