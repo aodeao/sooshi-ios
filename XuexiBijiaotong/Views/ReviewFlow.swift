@@ -262,6 +262,7 @@ struct ReviewRunView: View {
     @State private var translationOpen: Set<Int> = []
     @State private var explainText: [Int: String] = [:]
     @State private var explainBusy = false
+    @State private var barIn = false
     @State private var reviewPicks: [Int: Set<String>] = [:]
     @State private var reviewAnswers: [Int: String] = [:]
     @State private var reviewCloze: [Int: [String]] = [:]
@@ -294,6 +295,9 @@ struct ReviewRunView: View {
                     .padding(.bottom, 20)
                 }
                 bottomBar(item)
+                    .opacity(barIn ? 1 : 0)
+                    .offset(y: barIn ? 0 : 16)
+                    .animation(.easeOut(duration: 0.28), value: barIn)
             } else {
                 VStack(spacing: 10) {
                     Text("这一轮背完了 🎉").font(.system(size: 16, weight: .bold))
@@ -306,6 +310,7 @@ struct ReviewRunView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
+        .onAppear { barIn = true }
         .task { await load() }
         .onChange(of: items.count) { count in
             guard count > 0 else { return }

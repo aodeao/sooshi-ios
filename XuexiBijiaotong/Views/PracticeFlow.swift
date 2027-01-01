@@ -311,6 +311,7 @@ struct PracticeRunView: View {
     @State private var clozeInputs: [Int: [String]] = [:]
     @State private var checked: [Int: CheckResult] = [:]
     @State private var marked: Set<Int> = []
+    @State private var barIn = false
     @State private var busy = false
     @State private var showCard = false
     @State private var showResult = false
@@ -349,8 +350,12 @@ struct PracticeRunView: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
                 bottomBar(item)
+                    .opacity(barIn ? 1 : 0)
+                    .offset(y: barIn ? 0 : 16)
+                    .animation(.easeOut(duration: 0.28), value: barIn)
             }
         }
+        .onAppear { barIn = true }
         .pageBackground()
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)

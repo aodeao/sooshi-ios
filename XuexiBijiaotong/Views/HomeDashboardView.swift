@@ -285,13 +285,47 @@ private struct GlassTile: ViewModifier {
 /// 练习/背题入口先进卷列表
 struct DeckPickerView: View {
     let title: String
+    /// 只看这一个科目的卷
+    var subjectId: Int? = nil
+    /// 只看全站共享的卷（服务端 shared=1，不是自己的全部）
+    var sharedOnly: Bool = false
+
     @EnvironmentObject private var app: AppState
     @State private var keyword = ""
+    @State private var sharedDecks: [Deck] = []
+    @State private var loading = false
+    @State private var failed = false
+
+    private var source: [Deck] {
+        if sharedOnly { return sharedDecks }
+        if let sid = subjectId { return app.decks.filter { $0.subjectId == sid } }
+        return app.decks
+    }
 
     private var list: [Deck] {
         let text = keyword.trimmingCharacters(in: .whitespaces)
-        guard !text.isEmpty else { return app.decks }
-        return app.decks.filter { $0.name.contains(text) || $0.subjectName.contains(text) }
+        guard !text.isEmpty else { return source }
+        return source.filter { $0.name.contains(text) || $0.subjectName.contains(text) }
+    }
+
+    private var emptyText: String {
+        if sharedOnly { return "全站共享区还是空的 —— 只有后台「分发给所有人」的卷才会出现在这里" }
+        if loading { return "正在读取…" }
+        if failed { return "没读到全站共享，下拉重试" }
+        return "没有找到题库"
+    }
+
+    private func loadShared() async {
+        guard sharedOnly, !loading else { return }
+        loading = true
+        failed = false
+        defer { loading = false }
+        do {
+            sharedDecks = try await app.api.sharedDecks()
+        } catch {
+            failed = true
+            sharedDecks = []
+        }
     }
 
     var body: some View {
@@ -299,7 +333,7 @@ struct DeckPickerView: View {
             VStack(spacing: 10) {
                 if list.isEmpty {
                     GlassCard {
-                        Text("没有找到题库")
+                        Text(emptyText)
                             .font(.system(size: 13))
                             .foregroundStyle(Theme.muted)
                             .frame(maxWidth: .infinity)
@@ -341,4 +375,6 @@ struct DeckPickerView: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $keyword, prompt: "搜卷名或科目")
     }
+        .task { await loadShared() }
+        .refreshable { await loadShared() }
 }

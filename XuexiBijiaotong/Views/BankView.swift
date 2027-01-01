@@ -126,7 +126,7 @@ struct BankView: View {
 
     private var subjectList: some View {
         VStack(spacing: 10) {
-            NavigationLink { DeckPickerView(title: "全站共享") } label: {
+            NavigationLink { DeckPickerView(title: "全站共享", sharedOnly: true) } label: {
                 GlassCard(padding: 14) {
                     HStack(spacing: 12) {
                         Text("🌐").font(.system(size: 18))

@@ -173,6 +173,12 @@ final class APIClient {
         return try array(data, key: "decks", as: Deck.self)
     }
 
+    /// 全站共享里的卷（服务端只回 shared=1 的）
+    func sharedDecks() async throws -> [Deck] {
+        let (data, _) = try await perform("/api/shared/decks")
+        return try array(data, key: "decks", as: Deck.self)
+    }
+
     func questions(deckId: Int) async throws -> [Question] {
         let (data, _) = try await perform("/api/decks/\(deckId)/questions")
         return try array(data, key: "questions", as: Question.self)
