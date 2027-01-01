@@ -128,6 +128,11 @@ extension APIClient {
     func revokeSession(id: String) async throws {
         _ = try await perform("/api/sessions/revoke", method: "POST", body: ["id": id])
     }
+
+    /// 勾/取消「保留登录状态」：各端同步，服务端会同时改这条会话的有效期
+    func setSessionKeep(id: String, keep: Bool) async throws {
+        _ = try await perform("/api/sessions/keep", method: "POST", body: ["id": id, "keep": keep])
+    }
 }
 
 /// 登录设备列表里的一行
