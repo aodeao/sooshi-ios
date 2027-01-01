@@ -135,14 +135,14 @@ struct StatTile: View {
 /// 只画样子、不自己包 Button —— 由调用方用 NavigationLink 或 Button 包一层，
 /// 否则套在 NavigationLink 里点击会被内层按钮吃掉、跳不进去。
 struct EntryTile: View {
-    let icon: String
+    let glyph: Glyph
     let text: String
     var color: Color = Theme.primarySoft
+    var tint: Color = Theme.primaryDark
 
     var body: some View {
         VStack(spacing: 8) {
-            Text(icon)
-                .font(.system(size: 20))
+            LineIcon(glyph: glyph, size: 21, tint: tint, lineWidth: 1.7)
                 .frame(width: 38, height: 38)
                 .background(color, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             Text(text)

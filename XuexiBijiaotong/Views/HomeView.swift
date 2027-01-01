@@ -8,15 +8,15 @@ struct HomeView: View {
     var body: some View {
         TabView {
             HomeDashboardView()
-                .tabItem { Label("首页", systemImage: "house.fill") }
+                .tabItem { Label { Text("首页") } icon: { Image("tab_home").renderingMode(.template) } }
             BankView()
-                .tabItem { Label("题库", systemImage: "books.vertical.fill") }
+                .tabItem { Label { Text("题库") } icon: { Image("tab_bank").renderingMode(.template) } }
             DriveView()
-                .tabItem { Label("云盘", systemImage: "cloud.fill") }
+                .tabItem { Label { Text("云盘") } icon: { Image("tab_cloud").renderingMode(.template) } }
             ToolsListView()
-                .tabItem { Label("小工具", systemImage: "wrench.and.screwdriver.fill") }
+                .tabItem { Label { Text("小工具") } icon: { Image("tab_tool").renderingMode(.template) } }
             MeView()
-                .tabItem { Label("我的", systemImage: "person.crop.circle.fill") }
+                .tabItem { Label { Text("我的") } icon: { Image("tab_person").renderingMode(.template) } }
         }
         .tint(Theme.primary)
     }

@@ -94,19 +94,19 @@ struct HomeDashboardView: View {
     private var entries: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
             NavigationLink { PracticePickView() } label: {
-                EntryTile(icon: "✏️", text: "练习", color: Color(hex: 0xE0E7FF))
+                EntryTile(glyph: .practice, text: "练习", color: Color(hex: 0xE0E7FF), tint: Color(hex: 0x4338CA))
             }
             .buttonStyle(.plain)
 
             NavigationLink { ReviewPickView() } label: {
-                EntryTile(icon: "🧠", text: "背题复习", color: Color(hex: 0xFCE7F3))
+                EntryTile(glyph: .review, text: "背题复习", color: Color(hex: 0xFCE7F3), tint: Color(hex: 0xBE185D))
             }
             .buttonStyle(.plain)
 
             Button {
                 showToast("错题本下一版接上，先把题库和云盘补齐", bad: true)
             } label: {
-                EntryTile(icon: "🔁", text: "错题本", color: Color(hex: 0xFEE2E2))
+                EntryTile(glyph: .wrongBook, text: "错题本", color: Color(hex: 0xFEE2E2), tint: Color(hex: 0xB91C1C))
             }
             .buttonStyle(.plain)
 
@@ -115,7 +115,7 @@ struct HomeDashboardView: View {
                     openURL(url)
                 }
             } label: {
-                EntryTile(icon: "🎙️", text: "口语练习", color: Color(hex: 0xFFE4E6))
+                EntryTile(glyph: .oral, text: "口语练习", color: Color(hex: 0xFFE4E6), tint: Color(hex: 0xBE123C))
             }
             .buttonStyle(.plain)
         }
@@ -127,13 +127,13 @@ struct HomeDashboardView: View {
         VStack(spacing: 8) {
             SectionTitle(title: "海经服务")
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                ServiceTile(icon: "📘", text: "e课堂", color: Color(hex: 0xE0E7FF),
+                ServiceTile(glyph: .classRoom, text: "e课堂", color: Color(hex: 0xE0E7FF), tint: Color(hex: 0x4338CA),
                             url: "https://jwgl.hkc.edu.cn/#/")
-                ServiceTile(icon: "📚", text: "图书馆微服务", color: Color(hex: 0xDCFCE7),
+                ServiceTile(glyph: .books, text: "图书馆微服务", color: Color(hex: 0xDCFCE7), tint: Color(hex: 0x047857),
                             url: "https://mc.m.5read.com/weixin/customize_wxhall.jspx?wxProductId=28&hptype=1")
-                ServiceTile(icon: "🗂️", text: "教务系统", color: Color(hex: 0xFEF3C7),
+                ServiceTile(glyph: .service, text: "教务系统", color: Color(hex: 0xFEF3C7), tint: Color(hex: 0xB45309),
                             url: "http://jw.hkc.edu.cn/jwglxt/xtgl/index_initMenu.html?jsdm=xs")
-                ServiceTile(icon: "🎓", text: "学生服务", color: Color(hex: 0xFEE2E2),
+                ServiceTile(glyph: .student, text: "学生服务", color: Color(hex: 0xFEE2E2), tint: Color(hex: 0xB91C1C),
                             url: "https://hkc.educationgroup.cn/wx/app/15?groupid=a2ab34c0f99a47f8801475ad1ae2f8f2")
             }
         }
@@ -147,7 +147,7 @@ struct HomeDashboardView: View {
             if app.decks.isEmpty {
                 GlassCard {
                     VStack(spacing: 8) {
-                        Text("📚").font(.system(size: 32))
+                        LineIcon(glyph: .books, size: 30, tint: Theme.muted, lineWidth: 1.6)
                         Text("还没有题库")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(Theme.muted)
@@ -170,8 +170,7 @@ struct HomeDashboardView: View {
     private func deckCard(_ deck: Deck) -> some View {
         GlassCard(padding: 14) {
             HStack(spacing: 12) {
-                Text("📗")
-                    .font(.system(size: 18))
+                LineIcon(glyph: .deck, size: 20, tint: Theme.primaryDark, lineWidth: 1.7)
                     .frame(width: 38, height: 38)
                     .background(Theme.primarySoft, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
@@ -238,9 +237,10 @@ struct HomeDashboardView: View {
 
 /// 海经服务那种外链小方块
 struct ServiceTile: View {
-    let icon: String
+    let glyph: Glyph
     let text: String
     var color: Color
+    var tint: Color = Theme.primaryDark
     let url: String
     @Environment(\.openURL) private var openURL
 
@@ -249,8 +249,7 @@ struct ServiceTile: View {
             ServiceView(page: ServicePage(title: text, url: url))
         } label: {
             VStack(spacing: 8) {
-                Text(icon)
-                    .font(.system(size: 20))
+                LineIcon(glyph: glyph, size: 21, tint: tint, lineWidth: 1.7)
                     .frame(width: 38, height: 38)
                     .background(color, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 Text(text)
