@@ -98,7 +98,7 @@ struct HomeDashboardView: View {
             }
             .buttonStyle(.plain)
 
-            NavigationLink { DeckPickerView(title: "背题复习") } label: {
+            NavigationLink { ReviewPickView() } label: {
                 EntryTile(icon: "🧠", text: "背题复习", color: Color(hex: 0xFCE7F3))
             }
             .buttonStyle(.plain)
