@@ -57,12 +57,19 @@ struct AttemptItem: Decodable, Identifiable, Equatable {
     }
 }
 
+/// 因为题量装不下而被整组舍弃的大题 / 材料
+struct DroppedUnit: Decodable, Equatable {
+    var title = ""
+    var count = 0
+}
+
 struct AttemptBundle: Decodable, Equatable {
     var attemptId = 0
     var mode = "practice"
     var items: [AttemptItem] = []
+    var dropped: [DroppedUnit] = []
 
-    enum CodingKeys: String, CodingKey { case attemptId, mode, items }
+    enum CodingKeys: String, CodingKey { case attemptId, mode, items, dropped }
 
     init() {}
 
@@ -71,6 +78,7 @@ struct AttemptBundle: Decodable, Equatable {
         attemptId = (try? c.decode(Int.self, forKey: .attemptId)) ?? 0
         mode = (try? c.decode(String.self, forKey: .mode)) ?? "practice"
         items = (try? c.decode([AttemptItem].self, forKey: .items)) ?? []
+        dropped = (try? c.decode([DroppedUnit].self, forKey: .dropped)) ?? []
     }
 }
 

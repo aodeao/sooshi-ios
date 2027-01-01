@@ -359,6 +359,11 @@ struct PracticeRunView: View {
         .backBubble($quitAsk, text: "这套还没有做完，已经答了 \(answeredCount) 题还没收卷，现在走会丢掉作答。") {
             dismiss()
         }
+        .alert("有些大题这次没排进去", isPresented: $showDropped) {
+            Button("知道了", role: .cancel) { }
+        } message: {
+            Text(droppedNote)
+        }
         .sheet(isPresented: $showCard) {
             AnswerCardSheet(items: items, marked: marked, checked: checked,
                             currentIndex: idx, isExam: isExam) { target in
@@ -636,6 +641,8 @@ struct PracticeRunView: View {
     }
 
     @State private var quitAsk = false
+    @State private var droppedNote = ""
+    @State private var showDropped = false
 
     // MARK: 动作
 
@@ -738,6 +745,10 @@ struct PracticeRunView: View {
             clozeInputs = [:]
             marked = []
             errorText = bundle.items.isEmpty ? "这套题里没有题目，换个科目或调一下出题设置" : nil
+            if !bundle.dropped.isEmpty {
+                droppedNote = "这题量装不下 \(bundle.dropped.map { $0.title }.joined(separator: "、"))：整道大题会被拆成半截，所以这次先不出。\n\n少掉的小题：\(bundle.dropped.map { "\($0.title) \($0.count) 个小题" }.joined(separator: "、"))。想全做就调大题量或选顺序。"
+                showDropped = true
+            }
         } catch {
             errorText = error.localizedDescription
         }
