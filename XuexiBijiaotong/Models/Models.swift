@@ -8,18 +8,24 @@ struct SessionUser: Codable, Equatable, Identifiable {
     let username: String
     var nickname: String = ""
     var avatar: String = ""
+    var email: String = ""
+    var emailVerified: Int = 0
     var createdAt: Int = 0
 
     enum CodingKeys: String, CodingKey {
-        case id, username, nickname, avatar
+        case id, username, nickname, avatar, email
         case createdAt = "created_at"
+        case emailVerified = "email_verified"
     }
 
-    init(id: Int, username: String, nickname: String = "", avatar: String = "", createdAt: Int = 0) {
+    init(id: Int, username: String, nickname: String = "", avatar: String = "",
+         email: String = "", emailVerified: Int = 0, createdAt: Int = 0) {
         self.id = id
         self.username = username
         self.nickname = nickname
         self.avatar = avatar
+        self.email = email
+        self.emailVerified = emailVerified
         self.createdAt = createdAt
     }
 
@@ -33,6 +39,14 @@ struct SessionUser: Codable, Equatable, Identifiable {
         nickname = (try? c.decode(String.self, forKey: .nickname)) ?? ""
         avatar = (try? c.decode(String.self, forKey: .avatar)) ?? ""
         createdAt = (try? c.decode(Int.self, forKey: .createdAt)) ?? 0
+        email = (try? c.decode(String.self, forKey: .email)) ?? ""
+        if let v = try? c.decode(Int.self, forKey: .emailVerified) {
+            emailVerified = v
+        } else if let b = try? c.decode(Bool.self, forKey: .emailVerified) {
+            emailVerified = b ? 1 : 0
+        } else {
+            emailVerified = 0
+        }
     }
 }
 
