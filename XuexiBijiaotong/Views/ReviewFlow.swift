@@ -260,6 +260,7 @@ struct ReviewRunView: View {
     @State private var showCard = false
     @State private var busy = false
     @State private var translationOpen: Set<Int> = []
+    @State private var passageTransOpen: Set<Int> = []
     @State private var plainAnswer: [Int: String] = [:]
     @State private var judgeResult: [Int: CheckResult] = [:]
     @State private var judging = false
@@ -301,6 +302,20 @@ struct ReviewRunView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .task { await load() }
+        .onChange(of: items.count) { count in
+            guard count > 0 else { return }
+            if #available(iOS 16.1, *) {
+                StudyLive.start(kind: "review", title: "背题中", icon: "📖", total: count)
+            }
+        }
+        .onChange(of: idx) { value in
+            if #available(iOS 16.1, *) {
+                StudyLive.update(done: value, total: items.count)
+            }
+        }
+        .onDisappear {
+            if #available(iOS 16.1, *) { StudyLive.end(kind: "review") }
+        }
         .sheet(isPresented: $showCard) {
             ReviewCardSheet(items: items, marked: marked, grades: grades,
                             revealed: revealed, currentIndex: idx) { target in
@@ -354,6 +369,32 @@ struct ReviewRunView: View {
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    if !item.passageTranslation.isEmpty && revealed.contains(item.id) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Button {
+                                if passageTransOpen.contains(item.id) { passageTransOpen.remove(item.id) }
+                                else { passageTransOpen.insert(item.id) }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Text("🌐 文章译文").font(.system(size: 12, weight: .semibold))
+                                    Spacer()
+                                    Image(systemName: passageTransOpen.contains(item.id) ? "chevron.up" : "chevron.down")
+                                        .font(.system(size: 10, weight: .bold))
+                                }
+                                .foregroundStyle(Theme.primary)
+                            }
+                            .buttonStyle(.plain)
+
+                            if passageTransOpen.contains(item.id) {
+                                Text(item.passageTranslation)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(Theme.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .padding(.top, 4)
+                    }
                 }
 
                 Text(item.stem)
@@ -388,7 +429,7 @@ struct ReviewRunView: View {
                     }
                 }
 
-                if !item.translation.isEmpty {
+                if !item.translation.isEmpty && revealed.contains(item.id) {
                     VStack(alignment: .leading, spacing: 6) {
                         Button {
                             if translationOpen.contains(item.id) { translationOpen.remove(item.id) }
@@ -516,7 +557,6 @@ struct ReviewRunView: View {
                         next()
                     } else {
                         revealed.insert(item.id)
-                        if !item.translation.isEmpty { translationOpen.insert(item.id) }
                     }
                 } label: {
                     Text(revealed.contains(item.id)

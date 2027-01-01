@@ -197,11 +197,6 @@ struct MeView: View {
                 }
             }
 
-            NavigationLink { DevicesView() } label: {
-                actionRow(icon: "📱", title: "账号登录设备", trailing: "›")
-            }
-            .buttonStyle(.plain)
-
             NavigationLink { SettingsView() } label: {
                 actionRow(icon: "⚙️", title: "设置", trailing: "›")
             }

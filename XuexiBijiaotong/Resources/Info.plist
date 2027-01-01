@@ -44,6 +44,10 @@
 	<array>
 		<string>com.aoder.xuexi.sync</string>
 	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于连接你自己的学习比较通服务器，同步题库与资料。</string>
 </dict>

@@ -356,6 +356,20 @@ struct PracticeRunView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .task { await load() }
+        .onChange(of: items.count) { count in
+            guard count > 0 else { return }
+            if #available(iOS 16.1, *) {
+                StudyLive.start(kind: "practice", title: "做题中", icon: "📘", total: count)
+            }
+        }
+        .onChange(of: idx) { value in
+            if #available(iOS 16.1, *) {
+                StudyLive.update(done: value, total: items.count)
+            }
+        }
+        .onDisappear {
+            if #available(iOS 16.1, *) { StudyLive.end(kind: "practice") }
+        }
         .backBubble($quitAsk, text: "这套还没有做完，已经答了 \(answeredCount) 题还没收卷，现在走会丢掉作答。") {
             dismiss()
         }
@@ -430,6 +444,32 @@ struct PracticeRunView: View {
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                    if !item.passageTranslation.isEmpty && checked[item.id] != nil {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Button {
+                                if passageTransOpen.contains(item.id) { passageTransOpen.remove(item.id) }
+                                else { passageTransOpen.insert(item.id) }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Text("🌐 文章译文").font(.system(size: 12, weight: .semibold))
+                                    Spacer()
+                                    Image(systemName: passageTransOpen.contains(item.id) ? "chevron.up" : "chevron.down")
+                                        .font(.system(size: 10, weight: .bold))
+                                }
+                                .foregroundStyle(Theme.primary)
+                            }
+                            .buttonStyle(.plain)
+
+                            if passageTransOpen.contains(item.id) {
+                                Text(item.passageTranslation)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(Theme.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .padding(.top, 4)
+                    }
                 }
 
                 stemBlock(item)
@@ -444,7 +484,7 @@ struct PracticeRunView: View {
                                  onResubmit: { _ in Task { await autoNext(item) } })
                 }
 
-                if !item.translation.isEmpty {
+                if !item.translation.isEmpty && checked[item.id] != nil {
                     VStack(alignment: .leading, spacing: 6) {
                         Button {
                             if translationOpen.contains(item.id) {
@@ -477,6 +517,21 @@ struct PracticeRunView: View {
 
                 if let result = checked[item.id] {
                     FeedbackBlock(result: result, aiExplain: item.aiExplain)
+                }
+
+                if checked[item.id] != nil && item.type == "fill" {
+                    Button { Task { await regrade(item) } } label: {
+                        HStack(spacing: 5) {
+                            Text("🤖 AI 判题").font(.system(size: 12, weight: .semibold))
+                            Text("按得分点再判一次").font(.system(size: 11)).foregroundStyle(Theme.muted)
+                            Spacer()
+                        }
+                        .foregroundStyle(Theme.primary)
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.primarySoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 if checked[item.id] != nil && !isExam {
@@ -641,6 +696,7 @@ struct PracticeRunView: View {
     }
 
     @State private var quitAsk = false
+    @State private var passageTransOpen: Set<Int> = []
     @State private var droppedNote = ""
     @State private var showDropped = false
 
@@ -675,10 +731,11 @@ struct PracticeRunView: View {
         if idx + 1 < items.count { idx += 1; resetAI() }
     }
 
-    /// 选项再点一下（第二次）＝ 交这题并自动下一题
+    /// 选项再点一下（第二次）＝ 确认这题（判分，停在这儿看答案、解析和译文）
     private func autoNext(_ item: AttemptItem) async {
         guard checked[item.id] == nil, item.type != "multi" else { return }
-        await primaryAction(item)
+        guard !answerFor(item).trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        await check(item)
     }
 
     private func check(_ item: AttemptItem) async {
@@ -695,8 +752,20 @@ struct PracticeRunView: View {
                 result = try await app.api.checkAttempt(attemptId: bundle.attemptId, questionId: item.id, answer: answer)
             }
             checked[item.id] = result
-            /* 判完默认展开译文，但按钮一直在，不判也能自己点开 */
-            if !item.translation.isEmpty { translationOpen.insert(item.id) }
+        } catch {
+            errorText = error.localizedDescription
+        }
+    }
+
+    /// 判完还能让 AI 按得分点再判一次（覆盖这次的对错）
+    private func regrade(_ item: AttemptItem) async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            checked[item.id] = try await app.api.aiGrade(attemptId: bundle.attemptId,
+                                                         questionId: item.id,
+                                                         answer: answerFor(item))
         } catch {
             errorText = error.localizedDescription
         }

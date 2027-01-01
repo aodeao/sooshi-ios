@@ -75,53 +75,54 @@ struct BackConfirmBubble: View {
     var onCancel: () -> Void
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.regularMaterial)
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface.opacity(0.76))
+        VStack(alignment: .leading, spacing: 10) {
+            Text(text)
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.text)
+                .fixedSize(horizontal: false, vertical: true)
 
-            VStack(spacing: 0) {
-                VStack(spacing: 5) {
-                    Text("这套还没做完")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Theme.text)
-                    Text(text)
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.muted)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button(action: onCancel) {
+                    Text("继续做")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.primary)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(Theme.primarySoft, in: Capsule())
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 19)
-                .padding(.bottom, 17)
+                .buttonStyle(.plain)
 
-                Rectangle().fill(Theme.line).frame(height: 0.5)
-
-                HStack(spacing: 0) {
-                    Button(action: onCancel) {
-                        Text("继续做")
-                            .font(.system(size: 17))
-                            .foregroundStyle(Theme.primary)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 44)
-                    }
-                    .buttonStyle(.plain)
-
-                    Rectangle().fill(Theme.line).frame(width: 0.5, height: 44)
-
-                    Button(action: onConfirm) {
-                        Text("放弃并返回")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Theme.danger)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 44)
-                    }
-                    .buttonStyle(.plain)
+                Button(action: onConfirm) {
+                    Text(confirmTitle)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(Theme.danger, in: Capsule())
                 }
+                .buttonStyle(.plain)
             }
         }
-        .frame(width: 270)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .shadow(color: .black.opacity(0.2), radius: 24, y: 10)
+        .padding(14)
+        .frame(width: 252, alignment: .leading)
+        .modifier(GlassBubbleSurface())
+    }
+}
+
+/// 真正的水果玻璃：iOS 26 用原生 glassEffect，老系统回落磨砂 + 描边
+struct GlassBubbleSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .shadow(color: .black.opacity(0.20), radius: 20, y: 8)
+        } else {
+            content
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(Theme.line, lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
+        }
     }
 }
 
@@ -142,7 +143,7 @@ extension View {
                                       },
                                       onCancel: { isShowing.wrappedValue = false })
                         .padding(.leading, 16)
-                        .padding(.top, 52)
+                        .padding(.top, 56)
                 }
                 .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
             }

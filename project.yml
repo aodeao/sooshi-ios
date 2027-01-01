@@ -17,17 +17,43 @@ targets:
       - path: XuexiBijiaotong
         excludes:
           - "Resources/Info.plist"
+    dependencies:
+      - target: XuexiWidgetExtension
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aoder.xuexi
         PRODUCT_NAME: XuexiBijiaotong
         INFOPLIST_FILE: XuexiBijiaotong/Resources/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: "1.6.3"
-        CURRENT_PROJECT_VERSION: "16"
+        MARKETING_VERSION: "1.7.0"
+        CURRENT_PROJECT_VERSION: "17"
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ""
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_USER_SCRIPT_SANDBOXING: YES
         SWIFT_EMIT_LOC_STRINGS: YES
+
+  XuexiWidgetExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget:
+      iOS: "16.1"
+    sources:
+      - path: XuexiWidget
+        excludes:
+          - "Info.plist"
+      - path: XuexiBijiaotong/Support/StudyActivity.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aoder.xuexi.widget
+        PRODUCT_NAME: XuexiWidgetExtension
+        INFOPLIST_FILE: XuexiWidget/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "1.7.0"
+        CURRENT_PROJECT_VERSION: "17"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        SWIFT_VERSION: "5.9"
