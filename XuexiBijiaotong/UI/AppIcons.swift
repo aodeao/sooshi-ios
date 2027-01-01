@@ -144,11 +144,11 @@ enum Glyph {
 
 // MARK: - 画的工具
 
-private func line(_ pts: [CGPoint], closed: Bool = false) -> Path {
+private func line(_ pts: [(CGFloat, CGFloat)], closed: Bool = false) -> Path {
     var p = Path()
     guard let first = pts.first else { return p }
-    p.move(to: first)
-    for q in pts.dropFirst() { p.addLine(to: q) }
+    p.move(to: CGPoint(x: first.0, y: first.1))
+    for q in pts.dropFirst() { p.addLine(to: CGPoint(x: q.0, y: q.1)) }
     if closed { p.closeSubpath() }
     return p
 }
