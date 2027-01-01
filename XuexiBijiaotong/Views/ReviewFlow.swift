@@ -260,6 +260,8 @@ struct ReviewRunView: View {
     @State private var showCard = false
     @State private var busy = false
     @State private var translationOpen: Set<Int> = []
+    @State private var explainText: [Int: String] = [:]
+    @State private var explainBusy = false
     @State private var reviewAnswers: [Int: String] = [:]
     @State private var reviewCloze: [Int: [String]] = [:]
     @State private var passageTransOpen: Set<Int> = []
@@ -500,6 +502,13 @@ struct ReviewRunView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
+                        if !(explainText[item.id] ?? "").isEmpty {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("AI 解析").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                                Text(explainText[item.id] ?? "").font(.system(size: 13)).foregroundStyle(Theme.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
                         if !item.aiExplain.isEmpty {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("AI 解析").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
@@ -511,6 +520,27 @@ struct ReviewRunView: View {
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.accentSoft.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+
+                if revealed.contains(item.id) {
+                    Button {
+                        Task { await loadExplain(item) }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if explainBusy {
+                                ProgressView().scaleEffect(0.7)
+                            } else {
+                                Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold))
+                            }
+                            Text((explainText[item.id] ?? "").isEmpty ? "AI 解析" : "重新生成解析")
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                        .foregroundStyle(Theme.primaryDark)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(Theme.primarySoft, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(explainBusy)
                 }
 
                 if revealed.contains(item.id) && item.type == "fill" {
@@ -615,6 +645,20 @@ struct ReviewRunView: View {
         .padding(.top, 8)
         .padding(.bottom, 10)
         .background(.ultraThinMaterial)
+    }
+
+    private func loadExplain(_ item: ReviewItem) async {
+        guard !explainBusy else { return }
+        explainBusy = true
+        defer { explainBusy = false }
+        do {
+            let text = try await app.api.aiAsk(
+                questionId: item.id,
+                question: "这题的正确答案是「\(item.answer)」。请按得分点讲这道题的解析：为什么这个答案是对的，易错点在哪，用三到五句话说清楚。")
+            explainText[item.id] = text.isEmpty ? "AI 这次没写出来，再点一次试试" : text
+        } catch {
+            explainText[item.id] = "AI 解析失败：\(error.localizedDescription)"
+        }
     }
 
     private func judge(_ item: ReviewItem) async {

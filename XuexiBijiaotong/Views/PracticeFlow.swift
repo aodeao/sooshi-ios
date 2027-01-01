@@ -516,7 +516,8 @@ struct PracticeRunView: View {
                 }
 
                 if let result = checked[item.id] {
-                    FeedbackBlock(result: result, aiExplain: item.aiExplain)
+                    FeedbackBlock(result: result, aiExplain: explainText[item.id] ?? item.aiExplain)
+                    aiExplainButton(item)
                 }
 
                 if checked[item.id] != nil && item.type == "fill" {
@@ -585,6 +586,42 @@ struct PracticeRunView: View {
                         .strokeBorder(Theme.line, lineWidth: 1))
                     .disabled(checked[item.id] != nil)
             }
+        }
+    }
+
+    /// 题库里没写解析、或想听 AI 讲一遍：点它就生成本题解析
+    private func aiExplainButton(_ item: AttemptItem) -> some View {
+        Button {
+            Task { await loadExplain(item) }
+        } label: {
+            HStack(spacing: 6) {
+                if explainBusy {
+                    ProgressView().scaleEffect(0.7)
+                } else {
+                    Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold))
+                }
+                Text(explainText[item.id] == nil ? "AI 解析" : "重新生成解析")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(Theme.primaryDark)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Theme.primarySoft, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(explainBusy)
+    }
+
+    private func loadExplain(_ item: AttemptItem) async {
+        guard !explainBusy else { return }
+        explainBusy = true
+        defer { explainBusy = false }
+        do {
+            let text = try await app.api.aiAsk(
+                questionId: item.id,
+                question: "这题的正确答案是「\(checked[item.id]?.answer ?? "" )」。请按得分点讲这道题的解析：为什么这个答案是对的，易错点在哪，用三到五句话说清楚。")
+            explainText[item.id] = text.isEmpty ? "AI 这次没写出来，再点一次试试" : text
+        } catch {
+            explainText[item.id] = "AI 解析失败：\(error.localizedDescription)"
         }
     }
 
@@ -709,6 +746,8 @@ struct PracticeRunView: View {
 
     @State private var quitAsk = false
     @State private var passageTransOpen: Set<Int> = []
+    @State private var explainText: [Int: String] = [:]
+    @State private var explainBusy = false
     @State private var droppedNote = ""
     @State private var showDropped = false
 
