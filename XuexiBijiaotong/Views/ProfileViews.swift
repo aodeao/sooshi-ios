@@ -413,7 +413,7 @@ struct DevicesView: View {
 
                             Spacer()
 
-                            if !item.keep && !item.current {
+                            if item.keep == 0 && !item.current {
                                 Button {
                                     Task { await keep(item) }
                                 } label: {
