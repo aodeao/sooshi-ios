@@ -677,16 +677,17 @@ struct PracticeRunView: View {
 
     private func check(_ item: AttemptItem) async {
         let answer = answerFor(item)
-        guard !answer.isEmpty else {
-            errorText = nil
-            return
-        }
+        guard !answer.isEmpty else { return }
         busy = true
         defer { busy = false }
         do {
-            let result = try await app.api.checkAttempt(attemptId: bundle.attemptId,
-                                                        questionId: item.id,
-                                                        answer: answer)
+            /* 填空/简答默认交给 AI 按得分点判；没绑 Key 或接口挂了，服务端自己回退成系统判 */
+            let result: CheckResult
+            if item.type == "fill" {
+                result = try await app.api.aiGrade(attemptId: bundle.attemptId, questionId: item.id, answer: answer)
+            } else {
+                result = try await app.api.checkAttempt(attemptId: bundle.attemptId, questionId: item.id, answer: answer)
+            }
             checked[item.id] = result
         } catch {
             errorText = error.localizedDescription
