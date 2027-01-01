@@ -308,38 +308,12 @@ struct ReviewRunView: View {
     }
 
     private func topBar(_ item: ReviewItem) -> some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                Button { dismiss() } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold))
-                        Text("返回").font(.system(size: 14, weight: .semibold))
-                    }
-                    .foregroundStyle(Theme.primary)
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(Theme.primarySoft, in: Capsule())
-                }
-                .buttonStyle(.plain)
-
-                Text("\(idx + 1) / \(items.count)")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .foregroundStyle(Theme.text)
-
-                if item.box > 0 {
-                    TagChip(text: "第 \(item.box) 遍", tint: Theme.primaryDark, bg: Theme.primarySoft)
-                }
-                if item.lang {
-                    TagChip(text: "🌐 语言题", tint: Theme.accent, bg: Theme.accentSoft)
-                }
-                Spacer()
-            }
-
-            ProgressView(value: Double(idx), total: Double(max(items.count, 1)))
-                .tint(Theme.primary)
+        QuizTopBar(title: "\(idx + 1) / \(items.count)",
+                   progress: Double(idx),
+                   total: Double(items.count),
+                   langTag: item.lang ? "🌐 语言题" : nil) {
+            dismiss()
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 2)
     }
 
     private func card(_ item: ReviewItem) -> some View {
@@ -565,25 +539,31 @@ struct ReviewCardSheet: View {
 
     @Environment(\.dismiss) private var dismiss
 
+    private var groups: [QuizGroup] {
+        QuizGrouping.groups(items: items.map {
+            (numLabel: $0.numLabel, section: $0.section, passage: $0.passage, type: $0.type)
+        })
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
-                        ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                            Button { onPick(index) } label: {
-                                Text(item.numLabel.isEmpty ? "\(index + 1)" : item.numLabel)
-                                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                                    .foregroundStyle(tint(item))
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 34)
-                                    .background(bg(item), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .strokeBorder(border(item), lineWidth: index == currentIndex ? 2 : 1.5)
-                                    )
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(groups) { group in
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 6) {
+                                Text(group.title)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(Theme.muted)
+                                Text("\(group.indexes.count) 题")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(Theme.muted.opacity(0.75))
                             }
-                            .buttonStyle(.plain)
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                                ForEach(group.indexes, id: \.self) { index in
+                                    cell(index)
+                                }
+                            }
                         }
                     }
 
@@ -605,6 +585,21 @@ struct ReviewCardSheet: View {
                 }
             }
         }
+    }
+
+    private func cell(_ index: Int) -> some View {
+        let item = items[index]
+        return Button { onPick(index) } label: {
+            Text(item.numLabel.isEmpty ? "\(index + 1)" : item.numLabel)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(tint(item))
+                .frame(maxWidth: .infinity)
+                .frame(height: 34)
+                .background(bg(item), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(border(item), lineWidth: index == currentIndex ? 2 : 1.5))
+        }
+        .buttonStyle(.plain)
     }
 
     private func legend(_ text: String, _ tint: Color) -> some View {

@@ -78,4 +78,80 @@ extension APIClient {
         _ = try await perform("/api/me/password", method: "POST",
                               body: ["current": current, "next": next])
     }
+
+    // MARK: - 资料 / 头像 / 邮箱
+
+    @discardableResult
+    func updateProfile(nickname: String, username: String) async throws -> SessionUser? {
+        let (data, _) = try await perform("/api/me/profile", method: "POST",
+                                          body: ["nickname": nickname, "username": username])
+        let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        guard let raw = obj?["user"] else { return nil }
+        let json = try JSONSerialization.data(withJSONObject: raw)
+        return try? JSONDecoder().decode(SessionUser.self, from: json)
+    }
+
+    func uploadAvatar(dataUrl: String) async throws {
+        _ = try await perform("/api/me/avatar", method: "POST", body: ["dataUrl": dataUrl])
+    }
+
+    func removeAvatar() async throws {
+        _ = try await perform("/api/me/avatar", method: "DELETE")
+    }
+
+    func sendEmailCode(email: String) async throws -> String {
+        let (data, _) = try await perform("/api/me/email/code", method: "POST", body: ["email": email])
+        let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return (obj?["devCode"] as? String) ?? (obj?["code"] as? String) ?? ""
+    }
+
+    func bindEmail(code: String) async throws {
+        _ = try await perform("/api/me/email", method: "POST", body: ["code": code])
+    }
+
+    // MARK: - 登录设备
+
+    func loginSessions() async throws -> ([LoginSession], [LoginSession]) {
+        let (data, _) = try await perform("/api/sessions")
+        let obj = try object(data)
+
+        func decode(_ key: String) -> [LoginSession] {
+            guard let raw = obj[key] else { return [] }
+            guard let json = try? JSONSerialization.data(withJSONObject: raw) else { return [] }
+            return (try? JSONDecoder().decode([LoginSession].self, from: json)) ?? []
+        }
+
+        let all = decode("sessions")
+        return (decode("auto"), all.isEmpty ? [] : decode("history"))
+    }
+
+    func revokeSession(id: String) async throws {
+        _ = try await perform("/api/sessions/revoke", method: "POST", body: ["id": id])
+    }
+}
+
+/// 登录设备列表里的一行
+struct LoginSession: Decodable, Identifiable, Equatable {
+    var id = ""
+    var name = ""
+    var device = "desktop"
+    var keep = 0
+    var createdAt = 0
+    var lastSeen = 0
+    var current = false
+
+    enum CodingKeys: String, CodingKey { case id, name, device, keep, createdAt, lastSeen, current }
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.decode(String.self, forKey: .id)) ?? ""
+        name = (try? c.decode(String.self, forKey: .name)) ?? ""
+        device = (try? c.decode(String.self, forKey: .device)) ?? "desktop"
+        keep = (try? c.decode(Int.self, forKey: .keep)) ?? 0
+        createdAt = (try? c.decode(Int.self, forKey: .createdAt)) ?? 0
+        lastSeen = (try? c.decode(Int.self, forKey: .lastSeen)) ?? 0
+        current = (try? c.decode(Bool.self, forKey: .current)) ?? false
+    }
 }

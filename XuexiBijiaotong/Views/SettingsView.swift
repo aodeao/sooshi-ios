@@ -47,6 +47,20 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.plain)
 
+                Divider().background(Theme.line)
+
+                NavigationLink { EditProfileView() } label: {
+                    row(icon: "🙋", title: "编辑资料 · 头像 · 邮箱", trailing: "›")
+                }
+                .buttonStyle(.plain)
+
+                Divider().background(Theme.line)
+
+                NavigationLink { DevicesView() } label: {
+                    row(icon: "📱", title: "账号登录设备", trailing: "›")
+                }
+                .buttonStyle(.plain)
+
                 Text("接口地址、模型、Key 都在这儿改，各端共用同一份配置（简答/论述默认就交给 AI 按得分点判，AI 用不了才回退系统判）。")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.muted)

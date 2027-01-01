@@ -70,11 +70,7 @@ struct MeView: View {
                                 .foregroundStyle(Theme.text)
                                 .lineLimit(1)
 
-                            Button {
-                                if let url = URL(string: app.serverAddress + "/edit.html") {
-                                    webLink = WebLink(url: url)
-                                }
-                            } label: {
+                            NavigationLink { EditProfileView() } label: {
                                 Text("编辑")
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundStyle(Theme.primary)
@@ -201,6 +197,11 @@ struct MeView: View {
                 }
             }
 
+            NavigationLink { DevicesView() } label: {
+                actionRow(icon: "📱", title: "账号登录设备", trailing: "›")
+            }
+            .buttonStyle(.plain)
+
             NavigationLink { SettingsView() } label: {
                 actionRow(icon: "⚙️", title: "设置", trailing: "›")
             }
@@ -227,10 +228,6 @@ struct MeView: View {
         GlassCard {
             VStack(alignment: .leading, spacing: 8) {
                 SyncStatusRow()
-                Text("数据与网页版、Windows 版同一套。免费 Apple ID 签名 7 天到期，重签一次即可，缓存与登录态不丢。")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Text("版本")
                         .font(.system(size: 12, weight: .semibold))
