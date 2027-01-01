@@ -418,7 +418,7 @@ struct ReviewRunView: View {
                 }
 
                 if item.type == "fill" && !QuizRule.isClozeStem(item.stem) {
-                    let long = QuizRule.isLongFill(type: item.type, stem: item.stem, section: item.section)
+                    let long = QuizRule.isLongFill(item.type, stem: item.stem, section: item.section)
                     TextField("在这里写答案", text: Binding(
                         get: { reviewAnswers[item.id] ?? "" },
                         set: { reviewAnswers[item.id] = $0 }
