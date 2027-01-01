@@ -264,10 +264,11 @@ struct AvatarGlass: View {
         ZStack {
             glassRing
             avatarContent
-                .frame(width: 52, height: 52)
+                .frame(width: 64, height: 64)
                 .clipShape(Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.45), lineWidth: 1))
         }
-        .frame(width: 64, height: 64)
+        .frame(width: 80, height: 80)
     }
 
     @ViewBuilder
@@ -275,12 +276,20 @@ struct AvatarGlass: View {
         if #available(iOS 26.0, *) {
             Circle()
                 .fill(Color.clear)
-                .frame(width: 64, height: 64)
+                .frame(width: 80, height: 80)
                 .glassEffect(.regular, in: Circle())
+                .overlay(
+                    Circle().strokeBorder(
+                        LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.06)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing),
+                        lineWidth: 1.2
+                    )
+                )
+                .shadow(color: .black.opacity(0.10), radius: 12, y: 4)
         } else {
             Circle()
                 .fill(Theme.primarySoft)
-                .frame(width: 64, height: 64)
+                .frame(width: 80, height: 80)
                 .overlay(Circle().strokeBorder(Theme.line, lineWidth: 1))
         }
     }
@@ -301,9 +310,9 @@ struct AvatarGlass: View {
 
     private var letterAvatar: some View {
         Text(String((app.session?.displayName ?? "?").prefix(1)).uppercased())
-            .font(.system(size: 21, weight: .bold))
+            .font(.system(size: 27, weight: .bold))
             .foregroundStyle(.white)
-            .frame(width: 52, height: 52)
+            .frame(width: 64, height: 64)
             .background(Theme.grad, in: Circle())
     }
 }
