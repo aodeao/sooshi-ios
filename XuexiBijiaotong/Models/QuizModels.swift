@@ -19,6 +19,14 @@ struct AttemptItem: Decodable, Identifiable, Equatable {
     var section = ""
     var numLabel = ""
 
+    /// 判断题后端只给标准答案 T/F，这里补成两个选项，做题/背题都能点
+    var displayOptions: [Choice] {
+        if type == "judge" && options.isEmpty {
+            return [Choice(key: "T", text: "正确"), Choice(key: "F", text: "错误")]
+        }
+        return options
+    }
+
     enum CodingKeys: String, CodingKey {
         case n, id, type, stem, options, aiExplain, translation
         case passage, passageTranslation, lang, section, numLabel
@@ -211,6 +219,13 @@ struct ReviewItem: Decodable, Identifiable, Equatable {
     var section = ""
     var numLabel = ""
     var lang = false
+
+    var displayOptions: [Choice] {
+        if type == "judge" && options.isEmpty {
+            return [Choice(key: "T", text: "正确"), Choice(key: "F", text: "错误")]
+        }
+        return options
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, type, stem, options, answer, explanation, box, aiExplain

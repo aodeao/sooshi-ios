@@ -434,12 +434,12 @@ struct PracticeRunView: View {
                 } else {
                     OptionsBlock(item: item,
                                  picked: pickedSets[item.id] ?? [],
-                                 locked: checked[item.id] != nil) { key in
-                        toggle(key, for: item)
-                    }
+                                 locked: checked[item.id] != nil,
+                                 onTap: { key in toggle(key, for: item) },
+                                 onResubmit: { _ in Task { await autoNext(item) } })
                 }
 
-                if !item.translation.isEmpty && checked[item.id] != nil {
+                if !item.translation.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         Button {
                             if translationOpen.contains(item.id) {
@@ -600,20 +600,6 @@ struct PracticeRunView: View {
             }
             .buttonStyle(.plain)
 
-            if !isExam && checked[item.id] == nil && idx + 1 < items.count {
-                Button {
-                    idx += 1
-                    resetAI()
-                } label: {
-                    Text("下一题")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Theme.primary)
-                        .frame(width: 78, height: 48)
-                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
-
             Button { Task { await primaryAction(item) } } label: {
                 Group {
                     if busy {
@@ -640,7 +626,6 @@ struct PracticeRunView: View {
         if isExam {
             return idx + 1 < items.count ? "下一题" : "交卷"
         }
-        if checked[item.id] == nil { return "确认" }
         return idx + 1 < items.count ? "下一题" : "查看结果"
     }
 
@@ -665,14 +650,28 @@ struct PracticeRunView: View {
             return
         }
 
-        if checked[item.id] == nil {
-            await check(item)
-        } else if idx + 1 < items.count {
-            idx += 1
-            resetAI()
-        } else {
-            await finish()
+        if checked[item.id] != nil {
+            if idx + 1 < items.count { idx += 1; resetAI() } else { await finish() }
+            return
         }
+
+        /* 一题都没答：点「下一题」就是直接跳过，不判分 */
+        if answerFor(item).trimmingCharacters(in: .whitespaces).isEmpty {
+            if idx + 1 < items.count { idx += 1; resetAI() } else { await finish() }
+            return
+        }
+
+        /* 已经选了选项/写了答案：先存下来判分，停一下让他看到对错，再自动下一题 */
+        await check(item)
+        guard checked[item.id] != nil else { return }
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        if idx + 1 < items.count { idx += 1; resetAI() }
+    }
+
+    /// 选项再点一下（第二次）＝ 交这题并自动下一题
+    private func autoNext(_ item: AttemptItem) async {
+        guard checked[item.id] == nil, item.type != "multi" else { return }
+        await primaryAction(item)
     }
 
     private func check(_ item: AttemptItem) async {
@@ -689,6 +688,8 @@ struct PracticeRunView: View {
                 result = try await app.api.checkAttempt(attemptId: bundle.attemptId, questionId: item.id, answer: answer)
             }
             checked[item.id] = result
+            /* 判完默认展开译文，但按钮一直在，不判也能自己点开 */
+            if !item.translation.isEmpty { translationOpen.insert(item.id) }
         } catch {
             errorText = error.localizedDescription
         }
@@ -799,13 +800,19 @@ struct OptionsBlock: View {
     let picked: Set<String>
     let locked: Bool
     var onTap: (String) -> Void
+    var onResubmit: (String) -> Void = { _ in }
 
     var body: some View {
         VStack(spacing: 8) {
-            ForEach(item.options) { option in
+            ForEach(item.displayOptions) { option in
                 let selected = picked.contains(option.key)
                 Button {
-                    onTap(option.key)
+                    /* 已经选中了还点这一项 ＝ 交这题走人 */
+                    if selected && !locked {
+                        onResubmit(option.key)
+                    } else {
+                        onTap(option.key)
+                    }
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
                         Text(option.key.isEmpty ? "·" : option.key)

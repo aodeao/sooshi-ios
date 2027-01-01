@@ -75,43 +75,53 @@ struct BackConfirmBubble: View {
     var onCancel: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(text)
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.text)
-                .fixedSize(horizontal: false, vertical: true)
+        ZStack {
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.regularMaterial)
+            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.surface.opacity(0.76))
 
-            HStack(spacing: 8) {
-                Button(action: onCancel) {
-                    Text("继续做")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Theme.primary)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(Theme.primarySoft, in: Capsule())
+            VStack(spacing: 0) {
+                VStack(spacing: 5) {
+                    Text("这套还没做完")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                    Text(text)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+                .padding(.top, 19)
+                .padding(.bottom, 17)
 
-                Button(action: onConfirm) {
-                    Text(confirmTitle)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(Theme.danger, in: Capsule())
+                Rectangle().fill(Theme.line).frame(height: 0.5)
+
+                HStack(spacing: 0) {
+                    Button(action: onCancel) {
+                        Text("继续做")
+                            .font(.system(size: 17))
+                            .foregroundStyle(Theme.primary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                    }
+                    .buttonStyle(.plain)
+
+                    Rectangle().fill(Theme.line).frame(width: 0.5, height: 44)
+
+                    Button(action: onConfirm) {
+                        Text("放弃并返回")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Theme.danger)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
-        .padding(14)
-        .frame(width: 250, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Theme.surface)
-                .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Theme.line, lineWidth: 1)
-        }
+        .frame(width: 270)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .shadow(color: .black.opacity(0.2), radius: 24, y: 10)
     }
 }
 

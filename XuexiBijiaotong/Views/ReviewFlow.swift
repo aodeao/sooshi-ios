@@ -130,8 +130,8 @@ struct ReviewSetupView: View {
     var subject: Subject? = nil
     let title: String
 
-    @State private var limit = "20"
-    @State private var when = "due"
+    @State private var limit = "0"
+    @State private var when = "all"
     @State private var mode = "plain"
     @State private var type = ""
     @State private var order = "seq"
@@ -259,6 +259,10 @@ struct ReviewRunView: View {
     @State private var grades: [Int: Int] = [:]
     @State private var showCard = false
     @State private var busy = false
+    @State private var translationOpen: Set<Int> = []
+    @State private var plainAnswer: [Int: String] = [:]
+    @State private var judgeResult: [Int: CheckResult] = [:]
+    @State private var judging = false
 
     private var current: ReviewItem? { idx < items.count ? items[idx] : nil }
 
@@ -358,9 +362,9 @@ struct ReviewRunView: View {
                     .lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if !item.options.isEmpty {
+                if !item.displayOptions.isEmpty {
                     VStack(spacing: 8) {
-                        ForEach(item.options) { option in
+                        ForEach(item.displayOptions) { option in
                             let isAnswer = revealed.contains(item.id) && item.answer.contains(option.key)
                             HStack(alignment: .top, spacing: 10) {
                                 Text(option.key.isEmpty ? "·" : option.key)
@@ -384,6 +388,34 @@ struct ReviewRunView: View {
                     }
                 }
 
+                if !item.translation.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Button {
+                            if translationOpen.contains(item.id) { translationOpen.remove(item.id) }
+                            else { translationOpen.insert(item.id) }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Text("🌐 译文").font(.system(size: 12, weight: .semibold))
+                                Spacer()
+                                Image(systemName: translationOpen.contains(item.id) ? "chevron.up" : "chevron.down")
+                                    .font(.system(size: 10, weight: .bold))
+                            }
+                            .foregroundStyle(Theme.primary)
+                        }
+                        .buttonStyle(.plain)
+
+                        if translationOpen.contains(item.id) {
+                            Text(item.translation)
+                                .font(.system(size: 13))
+                                .foregroundStyle(Theme.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.primarySoft.opacity(0.55), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+
                 if revealed.contains(item.id) {
                     VStack(alignment: .leading, spacing: 8) {
                         VStack(alignment: .leading, spacing: 3) {
@@ -395,13 +427,6 @@ struct ReviewRunView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("解析").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
                                 Text(item.explanation).font(.system(size: 13)).foregroundStyle(Theme.text)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        if !item.translation.isEmpty {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("译文").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
-                                Text(item.translation).font(.system(size: 13)).foregroundStyle(Theme.text)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -417,60 +442,117 @@ struct ReviewRunView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.accentSoft.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
+
+                if revealed.contains(item.id) && item.type == "fill" {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("AI 判错")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.muted)
+                        Text("写一下你当时怎么答的，让 AI 看算不算对")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.muted)
+                        TextField("写下你的答案", text: Binding(
+                            get: { plainAnswer[item.id] ?? "" },
+                            set: { plainAnswer[item.id] = $0 }
+                        ), axis: .vertical)
+                        .font(.system(size: 14))
+                        .lineLimit(1...5)
+                        .padding(10)
+                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                        Button { Task { await judge(item) } } label: {
+                            if judging {
+                                ProgressView().frame(width: 90)
+                            } else {
+                                Text("AI 判错")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 14).padding(.vertical, 8)
+                                    .background(Theme.accent, in: Capsule())
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(judging)
+
+                        if let r = judgeResult[item.id] {
+                            FeedbackBlock(result: r)
+                        }
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.surface2.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
             }
         }
     }
 
     private func bottomBar(_ item: ReviewItem) -> some View {
         VStack(spacing: 8) {
-            if !revealed.contains(item.id) {
-                Button {
-                    revealed.insert(item.id)
-                } label: {
-                    Text("显示答案（空格 / 回车）")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 13)
-                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            } else {
+            /* 普通背不给三档自评，只有艾宾浩斯要 */
+            if revealed.contains(item.id) && config.mode == "ebb" {
                 HStack(spacing: 8) {
                     gradeButton("不会", tint: Theme.danger, value: 0, item: item)
                     gradeButton("模糊", tint: Color(hex: 0xD97706), value: 1, item: item)
                     gradeButton("会了", tint: Theme.accent, value: 2, item: item)
                 }
+            }
 
-                Button { next() } label: {
-                    Text(idx + 1 < items.count ? "下一题" : "这一轮结束")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Theme.primary)
+            HStack(spacing: 10) {
+                Button { showCard = true } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "square.grid.3x3.fill").font(.system(size: 12, weight: .semibold))
+                        Text("答题卡").font(.system(size: 14, weight: .semibold))
+                    }
+                    .foregroundStyle(Theme.primary)
+                    .frame(width: 104, height: 48)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Theme.primary.opacity(0.25), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    if revealed.contains(item.id) {
+                        next()
+                    } else {
+                        revealed.insert(item.id)
+                        if !item.translation.isEmpty { translationOpen.insert(item.id) }
+                    }
+                } label: {
+                    Text(revealed.contains(item.id)
+                         ? (idx + 1 < items.count ? "下一题" : "这一轮结束")
+                         : "显示答案")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 11)
-                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .frame(height: 48)
+                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
-
-            Button { showCard = true } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "square.grid.3x3.fill").font(.system(size: 11, weight: .semibold))
-                    Text("答题卡").font(.system(size: 13, weight: .semibold))
-                }
-                .foregroundStyle(Theme.primary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 9)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Theme.primary.opacity(0.22), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 10)
         .background(.ultraThinMaterial)
+    }
+
+    private func judge(_ item: ReviewItem) async {
+        let text = (plainAnswer[item.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !judging else { return }
+        judging = true
+        defer { judging = false }
+        do {
+            let r = try await app.api.aiJudge(questionId: item.id, answer: text)
+            judgeResult[item.id] = r
+            if config.mode == "ebb" {
+                let g = r.correct ? 2 : (r.partial ? 1 : 0)
+                grades[item.id] = g
+                try? await app.api.reviewGrade(questionId: item.id, grade: g, mode: config.mode)
+            }
+        } catch {
+            errorText = error.localizedDescription
+        }
     }
 
     private func gradeButton(_ title: String, tint: Color, value: Int, item: ReviewItem) -> some View {
