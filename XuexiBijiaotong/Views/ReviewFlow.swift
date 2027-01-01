@@ -260,6 +260,8 @@ struct ReviewRunView: View {
     @State private var showCard = false
     @State private var busy = false
     @State private var translationOpen: Set<Int> = []
+    @State private var reviewAnswers: [Int: String] = [:]
+    @State private var reviewCloze: [Int: [String]] = [:]
     @State private var passageTransOpen: Set<Int> = []
     @State private var plainAnswer: [Int: String] = [:]
     @State private var judgeResult: [Int: CheckResult] = [:]
@@ -397,11 +399,38 @@ struct ReviewRunView: View {
                     }
                 }
 
-                Text(item.stem)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Theme.text)
-                    .lineSpacing(4)
-                    .fixedSize(horizontal: false, vertical: true)
+                /* 填空/简答在背题里也能动手写，跟做题页同一套：句中挖空 + 整行作答 */
+                if item.type == "fill" && QuizRule.isClozeStem(item.stem) {
+                    ClozeInlineStem(segments: QuizRule.clozeSegments(item.stem),
+                                    values: reviewCloze[item.id] ?? [],
+                                    locked: revealed.contains(item.id)) { index, text in
+                        var arr = reviewCloze[item.id] ?? []
+                        while arr.count <= index { arr.append("") }
+                        arr[index] = text
+                        reviewCloze[item.id] = arr
+                    }
+                } else {
+                    Text(item.stem)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .lineSpacing(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if item.type == "fill" && !QuizRule.isClozeStem(item.stem) {
+                    let long = QuizRule.isLongFill(type: item.type, stem: item.stem, section: item.section)
+                    TextField("在这里写答案", text: Binding(
+                        get: { reviewAnswers[item.id] ?? "" },
+                        set: { reviewAnswers[item.id] = $0 }
+                    ), axis: .vertical)
+                    .font(.system(size: 15))
+                    .lineLimit(long ? 4...10 : 1...3)
+                    .padding(10)
+                    .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Theme.line, lineWidth: 1))
+                    .disabled(revealed.contains(item.id))
+                }
 
                 if !item.displayOptions.isEmpty {
                     VStack(spacing: 8) {
@@ -589,7 +618,9 @@ struct ReviewRunView: View {
     }
 
     private func judge(_ item: ReviewItem) async {
-        let text = (plainAnswer[item.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let typed = (reviewAnswers[item.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let manual = (plainAnswer[item.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = typed.isEmpty ? manual : typed
         guard !text.isEmpty, !judging else { return }
         judging = true
         defer { judging = false }

@@ -245,8 +245,8 @@ struct ServiceTile: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Button {
-            if let u = URL(string: url) { openURL(u) }
+        NavigationLink {
+            ServiceView(page: ServicePage(title: text, url: url))
         } label: {
             VStack(spacing: 8) {
                 Text(icon)
