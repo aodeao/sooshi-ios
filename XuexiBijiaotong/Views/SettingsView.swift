@@ -35,19 +35,19 @@ struct SettingsView: View {
     private var webCard: some View {
         GlassCard {
             VStack(spacing: 10) {
-                Button { open("/ai.html") } label: {
+                NavigationLink { AiSettingsView() } label: {
                     row(icon: "🤖", title: "AI 判题与解析", trailing: "›")
                 }
                 .buttonStyle(.plain)
 
                 Divider().background(Theme.line)
 
-                Button { open("/security.html") } label: {
+                NavigationLink { SecurityView() } label: {
                     row(icon: "🔒", title: "账户设置", trailing: "›")
                 }
                 .buttonStyle(.plain)
 
-                Text("AI 接口地址、Key、模型都在网页版里配，配好后各端一起用（简答/论述默认就交给 AI 按得分点判，AI 用不了才回退系统判）。")
+                Text("接口地址、模型、Key 都在这儿改，各端共用同一份配置（简答/论述默认就交给 AI 按得分点判，AI 用不了才回退系统判）。")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)

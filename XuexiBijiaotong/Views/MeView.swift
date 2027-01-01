@@ -8,6 +8,7 @@ struct MeView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var net: NetworkMonitor
     @Environment(\.openURL) private var openURL
+    @State private var webLink: WebLink?
 
     @State private var confirmLogout = false
     @State private var exporting = false
@@ -50,6 +51,7 @@ struct MeView: View {
                         }
                 }
             }
+            .inAppBrowser($webLink)
         }
     }
 
@@ -69,7 +71,9 @@ struct MeView: View {
                                 .lineLimit(1)
 
                             Button {
-                                if let url = URL(string: app.serverAddress + "/edit.html") { openURL(url) }
+                                if let url = URL(string: app.serverAddress + "/edit.html") {
+                                    webLink = WebLink(url: url)
+                                }
                             } label: {
                                 Text("编辑")
                                     .font(.system(size: 11, weight: .bold))

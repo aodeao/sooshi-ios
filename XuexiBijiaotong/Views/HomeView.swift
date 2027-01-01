@@ -30,6 +30,7 @@ struct ToolsListView: View {
 
     @State private var showRedeem = false
     @State private var showPicker = false
+    @State private var webLink: WebLink?
     @State private var uploading = false
     @State private var toast = ""
     @State private var toastBad = false
@@ -58,6 +59,7 @@ struct ToolsListView: View {
             .navigationTitle("小工具")
             .navigationBarTitleDisplayMode(.inline)
             .refreshable { await app.sync(force: true) }
+            .inAppBrowser($webLink)
             .fileImporter(isPresented: $showPicker, allowedContentTypes: [.html], allowsMultipleSelection: false) { result in
                 switch result {
                 case .success(let urls):
@@ -149,7 +151,7 @@ struct ToolsListView: View {
             say("这个工具没有可打开的地址", bad: true)
             return
         }
-        openURL(url)
+        webLink = WebLink(url: url)
     }
 
     private func upload(_ url: URL) async {

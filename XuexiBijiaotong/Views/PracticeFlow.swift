@@ -1,0 +1,1147 @@
+import SwiftUI
+
+/* 练习：和网页 quiz.html 同一套流程 ——
+   先按科目挑（含「全部题库混合练」）→ 出题设置 → 做题（顶部返回+题数+进度条，
+   中间题目，下面问问 AI，最下面答题卡）→ 结果页。 */
+
+// MARK: - 选科目
+
+struct PracticePickView: View {
+    @EnvironmentObject private var app: AppState
+
+    @State private var loading = true
+    @State private var subjects: [Subject] = []
+    @State private var shared = SharedBucket()
+
+    private var totalQuestions: Int { subjects.reduce(0) { $0 + $1.questionCount } }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                if loading {
+                    ProgressView().padding(.top, 50)
+                } else if subjects.isEmpty && shared.deckCount == 0 {
+                    GlassCard {
+                        VStack(spacing: 8) {
+                            Text("🗂️").font(.system(size: 34))
+                            Text("还没有科目和题目")
+                                .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.muted)
+                            Text("先去题库里建一个科目和习题集")
+                                .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                        }
+                        .frame(maxWidth: .infinity).padding(.vertical, 26)
+                    }
+                } else {
+                    if totalQuestions > 0 {
+                        NavigationLink { PracticeSetupView(deck: nil, title: "全部题库") } label: {
+                            SubjectPickRow(icon: "🎲", name: "全部题库混合练",
+                                           meta: "所有科目混在一起随机出题",
+                                           num: "\(totalQuestions)")
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    ForEach(subjects) { subject in
+                        NavigationLink { PracticeDeckListView(subject: subject) } label: {
+                            SubjectPickRow(icon: "📘", name: subject.name,
+                                           meta: "\(subject.deckCount) 个习题集 · \(subject.questionCount) 道题",
+                                           num: nil)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+        .pageBackground()
+        .navigationTitle("练习")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar(.hidden, for: .tabBar)
+        .task { await load() }
+    }
+
+    private func load() async {
+        loading = true
+        defer { loading = false }
+        if let page = try? await app.api.subjectsPage() {
+            subjects = page.0
+            shared = page.1
+        }
+    }
+}
+
+/// 一个科目 / 全部题库的行
+struct SubjectPickRow: View {
+    var icon: String
+    var name: String
+    var meta: String
+    var num: String?
+
+    var body: some View {
+        GlassCard(padding: 14) {
+            HStack(spacing: 12) {
+                Text(icon)
+                    .font(.system(size: 18))
+                    .frame(width: 38, height: 38)
+                    .background(Theme.primarySoft, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    Text(meta)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                if let num {
+                    Text(num)
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(Theme.primary)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+    }
+}
+
+// MARK: - 某科目下的习题集
+
+struct PracticeDeckListView: View {
+    @EnvironmentObject private var app: AppState
+    let subject: Subject
+
+    private var decks: [Deck] {
+        app.decks.filter { deck in
+            if let sid = deck.subjectId { return sid == subject.id }
+            return deck.subjectName == subject.name
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                if decks.isEmpty {
+                    GlassCard {
+                        Text("这个科目下还没有习题集")
+                            .font(.system(size: 13)).foregroundStyle(Theme.muted)
+                            .frame(maxWidth: .infinity).padding(.vertical, 22)
+                    }
+                } else {
+                    ForEach(decks) { deck in
+                        NavigationLink { PracticeSetupView(deck: deck, title: deck.name) } label: {
+                            SubjectPickRow(icon: "📄", name: deck.name,
+                                           meta: "\(deck.count) 道题" + (deck.note.isEmpty ? "" : " · " + deck.note),
+                                           num: nil)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+        .pageBackground()
+        .navigationTitle(subject.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+    }
+}
+
+// MARK: - 出题设置
+
+struct PracticeConfig: Hashable {
+    var deckId: Int?
+    var title: String
+    var count: Int
+    var mode: String
+    var type: String?
+    var groupByType: Bool
+    var order: String
+    var shuffleOptions: Bool
+    var onlyWrong: Bool
+}
+
+struct PracticeSetupView: View {
+    @EnvironmentObject private var app: AppState
+
+    let deck: Deck?
+    let title: String
+
+    @State private var count = "all"
+    @State private var mode = "practice"
+    @State private var type = ""
+    @State private var order = "random"
+    @State private var optOrder = "shuffle"
+    @State private var onlyWrong = false
+    @State private var started = false
+
+    private let countOptions: [(String, String)] = [
+        ("all", "所有题（不限题量）"), ("10", "10 题（快速练手）"),
+        ("20", "20 题（一轮标准）"), ("30", "30 题"), ("50", "50 题"), ("100", "100 题")
+    ]
+    private let modeOptions: [(String, String)] = [
+        ("practice", "练习模式（做完一题立刻看对错）"), ("exam", "考试模式（全部做完统一交卷）")
+    ]
+    private let typeOptions: [(String, String)] = [
+        ("", "不区分（混合）"), ("all", "所有题目（区分题型）"),
+        ("single", "只做单选"), ("multi", "只做多选"), ("judge", "只做判断"), ("fill", "只做填空/简答")
+    ]
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                GlassCard {
+                    VStack(spacing: 12) {
+                        Text("出题设置（仅对本次出题生效）")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.muted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                        settingRow("题量", selection: $count, options: countOptions)
+                        settingRow("模式", selection: $mode, options: modeOptions)
+                        settingRow("题型", selection: $type, options: typeOptions)
+                        settingRow("题目顺序", selection: $order, options: [("random", "乱序"), ("seq", "顺序")])
+                        settingRow("选项顺序", selection: $optOrder, options: [("shuffle", "乱序"), ("keep", "顺序")])
+
+                        Toggle(isOn: $onlyWrong) {
+                            Text("只做以前做错过的题")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Theme.text)
+                        }
+                        .tint(Theme.primary)
+                    }
+                }
+
+                Button {
+                    started = true
+                } label: {
+                    Text("开始")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 26)
+        }
+        .pageBackground()
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .navigationDestination(isPresented: $started) {
+            PracticeRunView(config: makeConfig())
+        }
+    }
+
+    private func makeConfig() -> PracticeConfig {
+        let typed = ["single", "multi", "judge", "fill"].contains(type)
+        let isSeq = order == "seq"
+        return PracticeConfig(
+            deckId: deck?.id,
+            title: title,
+            count: count == "all" ? 500 : Int(count) ?? 500,
+            mode: mode,
+            type: typed ? type : nil,
+            groupByType: type == "all" || !isSeq,
+            order: order,
+            shuffleOptions: optOrder == "shuffle",
+            onlyWrong: onlyWrong
+        )
+    }
+
+    private func settingRow(_ label: String, selection: Binding<String>, options: [(String, String)]) -> some View {
+        HStack(spacing: 10) {
+            Text(label)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Theme.text)
+            Spacer()
+            Menu {
+                ForEach(options, id: \.0) { value, text in
+                    Button { selection.wrappedValue = value } label: {
+                        if selection.wrappedValue == value {
+                            Label(text, systemImage: "checkmark")
+                        } else {
+                            Text(text)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(options.first { $0.0 == selection.wrappedValue }?.1 ?? "—")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.primary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(Theme.primary.opacity(0.7))
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Theme.primarySoft, in: Capsule())
+            }
+        }
+    }
+}
+
+// MARK: - 做题
+
+struct PracticeRunView: View {
+    @EnvironmentObject private var app: AppState
+    @Environment(\.dismiss) private var dismiss
+
+    let config: PracticeConfig
+
+    @State private var bundle = AttemptBundle()
+    @State private var loading = true
+    @State private var errorText: String?
+
+    @State private var idx = 0
+    @State private var answers: [Int: String] = [:]
+    @State private var pickedSets: [Int: Set<String>] = [:]
+    @State private var clozeInputs: [Int: [String]] = [:]
+    @State private var checked: [Int: CheckResult] = [:]
+    @State private var marked: Set<Int> = []
+    @State private var busy = false
+    @State private var showCard = false
+    @State private var showResult = false
+    @State private var report = AttemptReport()
+
+    @State private var aiOpen = false
+    @State private var aiQuestion = ""
+    @State private var aiLog: [(String, String)] = []
+    @State private var aiBusy = false
+
+    private var items: [AttemptItem] { bundle.items }
+    private var current: AttemptItem? { idx < items.count ? items[idx] : nil }
+    private var isExam: Bool { config.mode == "exam" }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if loading {
+                ProgressView("正在出题…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let errorText {
+                VStack(spacing: 10) {
+                    Text("出题失败").font(.system(size: 15, weight: .semibold))
+                    Text(errorText).font(.system(size: 12)).foregroundStyle(Theme.muted)
+                    Button("重试") { Task { await load() } }.buttonStyle(.borderedProminent)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let item = current {
+                topBar(item)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        questionCard(item)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                    .padding(.bottom, 20)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                bottomBar(item)
+            }
+        }
+        .pageBackground()
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
+        .task { await load() }
+        .confirmationDialog("这套题还没做完", isPresented: $quitAsk, titleVisibility: Visibility.visible) {
+            Button("放弃并返回", role: .destructive) { dismiss() }
+            Button("继续做题", role: .cancel) {}
+        } message: {
+            Text("已经答了 \(answeredCount) 题还没收卷，现在走会丢掉作答。")
+        }
+        .sheet(isPresented: $showCard) {
+            AnswerCardSheet(items: items, marked: marked, checked: checked,
+                            currentIndex: idx, isExam: isExam) { target in
+                showCard = false
+                idx = target
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .navigationDestination(isPresented: $showResult) {
+            PracticeResultView(report: report, onDone: { dismiss() })
+        }
+    }
+
+    // MARK: 顶部：返回 + 题数 + 进度条
+
+    private func topBar(_ item: AttemptItem) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 10) {
+                Button {
+                    if answeredCount > 0 && report.detail.isEmpty {
+                        quitAsk = true
+                    } else {
+                        dismiss()
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "chevron.left").font(.system(size: 13, weight: .bold))
+                        Text("返回").font(.system(size: 14, weight: .semibold))
+                    }
+                    .foregroundStyle(Theme.primary)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(Theme.primarySoft, in: Capsule())
+                }
+                .buttonStyle(.plain)
+
+                Text("\(idx + 1) / \(items.count)")
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(Theme.text)
+
+                if items.contains(where: { $0.lang }) {
+                    TagChip(text: "🌐 语言题", tint: Theme.accent, bg: Theme.accentSoft)
+                }
+
+                Spacer()
+            }
+
+            ProgressView(value: Double(idx + (checked[item.id] != nil ? 1 : 0)), total: Double(max(items.count, 1)))
+                .tint(Theme.primary)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 2)
+    }
+
+    // MARK: 题目卡
+
+    @ViewBuilder
+    private func questionCard(_ item: AttemptItem) -> some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    TagChip(text: QuizRule.typeName(item.type), tint: Theme.primaryDark, bg: Theme.primarySoft)
+                    if !item.section.isEmpty && !item.numLabel.isEmpty {
+                        Text("\(item.section) · \(item.numLabel)")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    Spacer()
+                    Button {
+                        if marked.contains(item.id) { marked.remove(item.id) } else { marked.insert(item.id) }
+                    } label: {
+                        Text(marked.contains(item.id) ? "🚩 已标记" : "🚩 标记")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(marked.contains(item.id) ? Color(hex: 0xD97706) : Theme.muted)
+                            .padding(.horizontal, 9).padding(.vertical, 4)
+                            .background(marked.contains(item.id) ? Color(hex: 0xFEF3C7) : Theme.surface2, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if !item.passage.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("阅读文章").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                        Text(item.passage)
+                            .font(.system(size: 14))
+                            .foregroundStyle(Theme.text)
+                            .lineSpacing(5)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+
+                stemBlock(item)
+
+                if item.type == "fill" {
+                    fillBlock(item)
+                } else {
+                    OptionsBlock(item: item,
+                                 picked: pickedSets[item.id] ?? [],
+                                 locked: checked[item.id] != nil) { key in
+                        toggle(key, for: item)
+                    }
+                }
+
+                if !item.translation.isEmpty {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("译文").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                        Text(item.translation).font(.system(size: 13)).foregroundStyle(Theme.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.primarySoft.opacity(0.55), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+
+                if let result = checked[item.id] {
+                    FeedbackBlock(result: result, aiExplain: item.aiExplain)
+                }
+
+                if checked[item.id] != nil && !isExam {
+                    askAISection(item)
+                }
+            }
+        }
+    }
+
+    /// 题干：带空位的填空把输入框嵌进句子里
+    private func stemBlock(_ item: AttemptItem) -> some View {
+        let isCloze = item.type == "fill" && QuizRule.isClozeStem(item.stem)
+        return Group {
+            if isCloze {
+                let segs = QuizRule.clozeSegments(item.stem)
+                ClozeStemView(segments: segs,
+                              values: clozeInputs[item.id] ?? [],
+                              locked: checked[item.id] != nil) { index, text in
+                    setCloze(item.id, index, text)
+                }
+            } else {
+                Text(item.stem)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func fillBlock(_ item: AttemptItem) -> some View {
+        let isCloze = QuizRule.isClozeStem(item.stem)
+        if !isCloze {
+            let long = QuizRule.isLongFill(item.type, stem: item.stem, section: item.section)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(long ? "作答（主观题，按得分点给分）" : "答案")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.muted)
+                TextField(long ? "写下你的答案…" : "输入答案",
+                          text: Binding(
+                            get: { answers[item.id] ?? "" },
+                            set: { answers[item.id] = $0 }
+                          ),
+                          axis: .vertical)
+                    .font(.system(size: 15))
+                    .lineLimit(long ? 4...10 : 1...3)
+                    .padding(10)
+                    .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Theme.line, lineWidth: 1))
+                    .disabled(checked[item.id] != nil)
+            }
+        }
+    }
+
+    private func askAISection(_ item: AttemptItem) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                aiOpen.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Text("💬 问问 AI")
+                        .font(.system(size: 13, weight: .semibold))
+                    Spacer()
+                    Image(systemName: aiOpen ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 10, weight: .bold))
+                }
+                .foregroundStyle(Theme.primary)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(Theme.primarySoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .buttonStyle(.plain)
+
+            if aiOpen {
+                ForEach(Array(aiLog.enumerated()), id: \.offset) { _, pair in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(pair.0).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted)
+                        Text(pair.1).font(.system(size: 13)).foregroundStyle(Theme.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+
+                HStack(spacing: 8) {
+                    TextField("这题为什么这么选？", text: $aiQuestion)
+                        .font(.system(size: 14))
+                        .padding(.horizontal, 10).padding(.vertical, 8)
+                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    Button {
+                        Task { await askAI(item) }
+                    } label: {
+                        if aiBusy {
+                            ProgressView().frame(width: 42)
+                        } else {
+                            Text("发送")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(Theme.primary, in: Capsule())
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(aiBusy || aiQuestion.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+    }
+
+    // MARK: 底部：答题卡 + 主按钮
+
+    private func bottomBar(_ item: AttemptItem) -> some View {
+        HStack(spacing: 10) {
+            Button { showCard = true } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "square.grid.3x3.fill").font(.system(size: 12, weight: .semibold))
+                    Text("答题卡").font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(Theme.primary)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Theme.primary.opacity(0.25), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+
+            Button { Task { await primaryAction(item) } } label: {
+                Group {
+                    if busy {
+                        ProgressView().tint(.white)
+                    } else {
+                        Text(mainTitle(item)).font(.system(size: 16, weight: .bold))
+                    }
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(busy)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 10)
+        .background(.ultraThinMaterial)
+    }
+
+    private func mainTitle(_ item: AttemptItem) -> String {
+        if isExam {
+            return idx + 1 < items.count ? "下一题" : "交卷"
+        }
+        if checked[item.id] == nil { return "确认" }
+        return idx + 1 < items.count ? "下一题" : "查看结果"
+    }
+
+    private var answeredCount: Int {
+        items.reduce(0) { partial, item in
+            partial + (answerFor(item).trimmingCharacters(in: .whitespaces).isEmpty ? 0 : 1)
+        }
+    }
+
+    @State private var quitAsk = false
+
+    // MARK: 动作
+
+    private func primaryAction(_ item: AttemptItem) async {
+        if isExam {
+            if idx + 1 < items.count {
+                idx += 1
+                resetAI()
+            } else {
+                await submitAll()
+            }
+            return
+        }
+
+        if checked[item.id] == nil {
+            await check(item)
+        } else if idx + 1 < items.count {
+            idx += 1
+            resetAI()
+        } else {
+            await finish()
+        }
+    }
+
+    private func check(_ item: AttemptItem) async {
+        let answer = answerFor(item)
+        guard !answer.isEmpty else {
+            errorText = nil
+            return
+        }
+        busy = true
+        defer { busy = false }
+        do {
+            let result = try await app.api.checkAttempt(attemptId: bundle.attemptId,
+                                                        questionId: item.id,
+                                                        answer: answer)
+            checked[item.id] = result
+        } catch {
+            errorText = error.localizedDescription
+        }
+    }
+
+    private func submitAll() async {
+        busy = true
+        defer { busy = false }
+        var payload: [Int: String] = [:]
+        for item in items { payload[item.id] = answerFor(item) }
+        do {
+            report = try await app.api.submitAttempt(attemptId: bundle.attemptId, answers: payload)
+            showResult = true
+        } catch {
+            errorText = error.localizedDescription
+        }
+    }
+
+    private func finish() async {
+        busy = true
+        defer { busy = false }
+        do {
+            report = try await app.api.finishAttempt(attemptId: bundle.attemptId)
+            showResult = true
+        } catch {
+            errorText = error.localizedDescription
+        }
+    }
+
+    private func load() async {
+        loading = true
+        defer { loading = false }
+        do {
+            bundle = try await app.api.createAttempt(deckId: config.deckId,
+                                                     count: config.count,
+                                                     mode: config.mode,
+                                                     onlyWrong: config.onlyWrong,
+                                                     type: config.type,
+                                                     groupByType: config.groupByType,
+                                                     order: config.order,
+                                                     shuffleOptions: config.shuffleOptions)
+            idx = 0
+            checked = [:]
+            answers = [:]
+            pickedSets = [:]
+            clozeInputs = [:]
+            marked = []
+            errorText = bundle.items.isEmpty ? "这套题里没有题目，换个科目或调一下出题设置" : nil
+        } catch {
+            errorText = error.localizedDescription
+        }
+    }
+
+    private func askAI(_ item: AttemptItem) async {
+        let q = aiQuestion.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return }
+        aiBusy = true
+        aiQuestion = ""
+        defer { aiBusy = false }
+        do {
+            let text = try await app.api.aiAsk(questionId: item.id, question: q)
+            aiLog.append((q, text.isEmpty ? "AI 没有返回内容" : text))
+        } catch {
+            aiLog.append((q, error.localizedDescription))
+        }
+    }
+
+    private func resetAI() {
+        aiLog = []
+        aiOpen = false
+        aiQuestion = ""
+    }
+
+    private func toggle(_ key: String, for item: AttemptItem) {
+        guard checked[item.id] == nil else { return }
+        var set = pickedSets[item.id] ?? []
+        if item.type == "multi" {
+            if set.contains(key) { set.remove(key) } else { set.insert(key) }
+        } else {
+            set = [key]
+        }
+        pickedSets[item.id] = set
+    }
+
+    private func setCloze(_ qid: Int, _ index: Int, _ text: String) {
+        var arr = clozeInputs[qid] ?? []
+        while arr.count <= index { arr.append("") }
+        arr[index] = text
+        clozeInputs[qid] = arr
+    }
+
+    private func answerFor(_ item: AttemptItem) -> String {
+        if item.type == "fill" {
+            if QuizRule.isClozeStem(item.stem) {
+                return (clozeInputs[item.id] ?? []).joined(separator: "|")
+            }
+            return answers[item.id] ?? ""
+        }
+        let set = pickedSets[item.id] ?? []
+        return item.options.map { $0.key }.filter { set.contains($0) }.joined(separator: ",")
+    }
+}
+
+// MARK: - 选项
+
+struct OptionsBlock: View {
+    let item: AttemptItem
+    let picked: Set<String>
+    let locked: Bool
+    var onTap: (String) -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(item.options) { option in
+                let selected = picked.contains(option.key)
+                Button {
+                    onTap(option.key)
+                } label: {
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(option.key.isEmpty ? "·" : option.key)
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(selected ? .white : Theme.primary)
+                            .frame(width: 24, height: 24)
+                            .background(selected ? Theme.primary : Theme.primarySoft, in: Circle())
+
+                        Text(option.text)
+                            .font(.system(size: 15))
+                            .foregroundStyle(Theme.text)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                    }
+                    .padding(11)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(selected ? Theme.primarySoft : Theme.surface2,
+                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(selected ? Theme.primary.opacity(0.5) : Theme.line, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .disabled(locked)
+            }
+        }
+    }
+}
+
+// MARK: - 句中挖空
+
+struct ClozeStemView: View {
+    let segments: [String]
+    let values: [String]
+    let locked: Bool
+    var onChange: (Int, String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
+                if !segment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(segment)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if index < segments.count - 1 {
+                    HStack(spacing: 6) {
+                        Text("空\(QuizRule.cnNumber(index))")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.muted)
+                        TextField("填写", text: Binding(
+                            get: { index < values.count ? values[index] : "" },
+                            set: { onChange(index, $0) }
+                        ))
+                        .font(.system(size: 15))
+                        .padding(.horizontal, 10).padding(.vertical, 7)
+                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(Theme.primary.opacity(0.3), lineWidth: 1))
+                        .disabled(locked)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 判分反馈
+
+struct FeedbackBlock: View {
+    let result: CheckResult
+    var aiExplain: String = ""
+
+    private var tint: Color {
+        if result.correct { return Theme.accent }
+        if result.partial { return Color(hex: 0xD97706) }
+        return Theme.danger
+    }
+
+    private var title: String {
+        if result.correct { return "全对" }
+        if result.partial { return "部分答对" }
+        return "答错"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(title)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(tint)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(tint.opacity(0.12), in: Capsule())
+                if result.ai {
+                    TagChip(text: "AI 判", tint: Theme.primaryDark, bg: Theme.primarySoft)
+                } else if result.fallback {
+                    TagChip(text: "系统判", tint: Theme.muted, bg: Theme.surface2)
+                }
+                Spacer()
+            }
+
+            if !result.blanks.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(Array(result.blanks.enumerated()), id: \.offset) { index, blank in
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: blank.correct ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                .font(.system(size: 11))
+                                .foregroundStyle(blank.correct ? Theme.accent : Theme.danger)
+                            Text("得分点\(QuizRule.cnNumber(index))")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Theme.text)
+                            Text(blank.correct ? "写得对" : "没写全")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.muted)
+                            Spacer()
+                        }
+                    }
+                }
+            }
+
+            if !result.answer.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("参考答案").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                    Text(result.answer).font(.system(size: 13)).foregroundStyle(Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            if !result.explanation.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("解析").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                    Text(result.explanation).font(.system(size: 13)).foregroundStyle(Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            if !result.aiComment.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("AI 点评").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                    Text(result.aiComment).font(.system(size: 13)).foregroundStyle(Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            if !aiExplain.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("AI 解析").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                    Text(aiExplain).font(.system(size: 13)).foregroundStyle(Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tint.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(tint.opacity(0.3), lineWidth: 1))
+    }
+}
+
+// MARK: - 答题卡
+
+struct AnswerCardSheet: View {
+    let items: [AttemptItem]
+    let marked: Set<Int>
+    let checked: [Int: CheckResult]
+    let currentIndex: Int
+    let isExam: Bool
+    var onPick: (Int) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                        ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                            Button { onPick(index) } label: {
+                                Text(label(for: item, index: index))
+                                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                                    .foregroundStyle(color(for: item))
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 34)
+                                    .background(bg(for: item), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                            .strokeBorder(border(for: item), lineWidth: index == currentIndex ? 2 : 1.5)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    HStack(spacing: 12) {
+                        legend("已答", Theme.accent)
+                        legend("错", Theme.danger)
+                        legend("标记", Color(hex: 0xD97706))
+                        legend("未答", Theme.muted)
+                    }
+                    .padding(.top, 4)
+                }
+                .padding(16)
+            }
+            .pageBackground()
+            .navigationTitle("答题卡")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("关闭") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func legend(_ text: String, _ tint: Color) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(tint.opacity(0.5)).frame(width: 8, height: 8)
+            Text(text).font(.system(size: 11)).foregroundStyle(Theme.muted)
+        }
+    }
+
+    private func label(for item: AttemptItem, index: Int) -> String {
+        item.numLabel.isEmpty ? "\(index + 1)" : item.numLabel
+    }
+
+    private func color(for item: AttemptItem) -> Color {
+        if let result = checked[item.id] {
+            return result.correct ? Theme.accent : (result.partial ? Color(hex: 0xD97706) : Theme.danger)
+        }
+        return marked.contains(item.id) ? Color(hex: 0xD97706) : Theme.muted
+    }
+
+    private func bg(for item: AttemptItem) -> Color {
+        if let result = checked[item.id] {
+            return result.correct ? Theme.accent.opacity(0.14) : Theme.danger.opacity(0.12)
+        }
+        return marked.contains(item.id) ? Color(hex: 0xFEF3C7) : Theme.surface2
+    }
+
+    private func border(for item: AttemptItem) -> Color {
+        if let result = checked[item.id] {
+            return result.correct ? Theme.accent : Theme.danger
+        }
+        return marked.contains(item.id) ? Color(hex: 0xD97706) : Theme.line
+    }
+}
+
+// MARK: - 结果
+
+struct PracticeResultView: View {
+    let report: AttemptReport
+    var onDone: () -> Void
+
+    private var accuracy: Int {
+        report.total > 0 ? Int((Double(report.correct) / Double(report.total)) * 100) : 0
+    }
+
+    private var subline: String {
+        if accuracy >= 90 { return "这轮很稳，继续保持" }
+        if accuracy >= 60 { return "及格线上，错的几题再过一遍" }
+        return "错得有点多，建议加入错题本再练"
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                GlassCard {
+                    VStack(spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text("\(accuracy)")
+                                .font(.system(size: 46, weight: .bold, design: .rounded))
+                                .foregroundStyle(Theme.text)
+                            Text("%")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Theme.muted)
+                        }
+                        Text("正确率 · \(report.correct)/\(report.total)")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.muted)
+                        Text(subline)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.primary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                }
+
+                ForEach(report.detail) { detail in
+                    detailCard(detail)
+                }
+
+                Button(action: onDone) {
+                    Text("完成")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 26)
+        }
+        .pageBackground()
+        .navigationTitle("本次结果")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func detailCard(_ detail: ResultDetail) -> some View {
+        let tint: Color = detail.correct ? Theme.accent : (detail.partial ? Color(hex: 0xD97706) : Theme.danger)
+        return GlassCard(padding: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Image(systemName: detail.correct ? "checkmark.circle.fill" : (detail.partial ? "circle.lefthalf.filled" : "xmark.circle.fill"))
+                        .font(.system(size: 12))
+                        .foregroundStyle(tint)
+                    Text(QuizRule.typeName(detail.type))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.muted)
+                    Spacer()
+                }
+                Text(detail.stem)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if !detail.userAnswer.isEmpty {
+                    Text("你的作答：\(detail.userAnswer)")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(3)
+                }
+                if !detail.answer.isEmpty {
+                    Text("答案：\(detail.answer)")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(3)
+                }
+            }
+        }
+    }
+}

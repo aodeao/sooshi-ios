@@ -93,7 +93,7 @@ struct HomeDashboardView: View {
 
     private var entries: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-            NavigationLink { DeckPickerView(title: "练习") } label: {
+            NavigationLink { PracticePickView() } label: {
                 EntryTile(icon: "✏️", text: "练习", color: Color(hex: 0xE0E7FF))
             }
             .buttonStyle(.plain)
