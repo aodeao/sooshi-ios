@@ -6,7 +6,7 @@ struct StudyLiveWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: StudyActivityAttributes.self) { context in
             HStack(spacing: 12) {
-                Text(context.state.icon).font(.system(size: 24))
+                AppLogoView(size: 26)
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
                         Text(context.state.title).font(.system(size: 15, weight: .semibold))
@@ -32,14 +32,22 @@ struct StudyLiveWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Text(context.state.icon).font(.system(size: 20))
+                    AppLogoView(size: 22)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text("\(context.state.done)/\(context.state.total)")
                         .font(.system(size: 13, weight: .semibold))
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(context.state.title).font(.system(size: 14, weight: .semibold))
+                    VStack(spacing: 1) {
+                        /* 正在做/背的是哪一套 */
+                        Text(context.state.deck.isEmpty ? context.state.title : context.state.deck)
+                            .font(.system(size: 14, weight: .semibold))
+                            .lineLimit(1)
+                        Text(context.state.title)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 5) {
@@ -55,15 +63,28 @@ struct StudyLiveWidget: Widget {
                     }
                 }
             } compactLeading: {
-                Text(context.state.icon).font(.system(size: 13))
+                AppLogoView(size: 16)
             } compactTrailing: {
                 Text("\(context.state.done)/\(context.state.total)")
                     .font(.system(size: 12, weight: .semibold))
             } minimal: {
-                Text(context.state.icon).font(.system(size: 13))
+                AppLogoView(size: 16)
             }
             .keylineTint(.indigo)
         }
+    }
+}
+
+
+/* 灵动岛和锁屏上显示 App 自己的图标，不用 emoji */
+struct AppLogoView: View {
+    var size: CGFloat
+    var body: some View {
+        Image("AppLogo")
+            .resizable()
+            .scaledToFill()
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
     }
 }
 

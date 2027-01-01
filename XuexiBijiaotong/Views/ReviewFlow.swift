@@ -309,7 +309,7 @@ struct ReviewRunView: View {
         .onChange(of: items.count) { count in
             guard count > 0 else { return }
             if #available(iOS 16.2, *) {
-                StudyLive.start(kind: "review", title: "背题中", icon: "📖", total: count)
+                StudyLive.start(kind: "review", title: "背题中", icon: "📖", total: count, deck: config.title)
             }
         }
         .onChange(of: idx) { value in
