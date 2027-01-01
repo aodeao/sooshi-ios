@@ -373,7 +373,7 @@ struct DeckPickerView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $keyword, prompt: "搜卷名或科目")
-    }
         .task { await loadShared() }
         .refreshable { await loadShared() }
+    }
 }
