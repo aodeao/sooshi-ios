@@ -413,6 +413,19 @@ struct DevicesView: View {
 
                             Spacer()
 
+                            if !item.keep && !item.current {
+                                Button {
+                                    Task { await keep(item) }
+                                } label: {
+                                    Text("保持登录")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(Theme.primary)
+                                        .padding(.horizontal, 10).padding(.vertical, 5)
+                                        .background(Theme.primarySoft, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+
                             if canRevoke && !item.current {
                                 Button {
                                     Task { await revoke(item) }
@@ -452,6 +465,18 @@ struct DevicesView: View {
         if let pair = try? await app.api.loginSessions() {
             auto = pair.0
             history = pair.1
+        }
+    }
+
+    private func keep(_ item: LoginSession) async {
+        do {
+            try await app.api.setSessionKeep(id: item.id, keep: true)
+            await load()
+            toastBad = false
+            toast = "已保持这台设备的登录"
+        } catch {
+            toastBad = true
+            toast = error.localizedDescription
         }
     }
 
