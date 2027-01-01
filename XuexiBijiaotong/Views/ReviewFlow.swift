@@ -304,17 +304,17 @@ struct ReviewRunView: View {
         .task { await load() }
         .onChange(of: items.count) { count in
             guard count > 0 else { return }
-            if #available(iOS 16.1, *) {
+            if #available(iOS 16.2, *) {
                 StudyLive.start(kind: "review", title: "背题中", icon: "📖", total: count)
             }
         }
         .onChange(of: idx) { value in
-            if #available(iOS 16.1, *) {
+            if #available(iOS 16.2, *) {
                 StudyLive.update(done: value, total: items.count)
             }
         }
         .onDisappear {
-            if #available(iOS 16.1, *) { StudyLive.end(kind: "review") }
+            if #available(iOS 16.2, *) { StudyLive.end(kind: "review") }
         }
         .sheet(isPresented: $showCard) {
             ReviewCardSheet(items: items, marked: marked, grades: grades,

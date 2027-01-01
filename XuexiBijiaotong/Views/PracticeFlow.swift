@@ -358,17 +358,17 @@ struct PracticeRunView: View {
         .task { await load() }
         .onChange(of: items.count) { count in
             guard count > 0 else { return }
-            if #available(iOS 16.1, *) {
+            if #available(iOS 16.2, *) {
                 StudyLive.start(kind: "practice", title: "做题中", icon: "📘", total: count)
             }
         }
         .onChange(of: idx) { value in
-            if #available(iOS 16.1, *) {
+            if #available(iOS 16.2, *) {
                 StudyLive.update(done: value, total: items.count)
             }
         }
         .onDisappear {
-            if #available(iOS 16.1, *) { StudyLive.end(kind: "practice") }
+            if #available(iOS 16.2, *) { StudyLive.end(kind: "practice") }
         }
         .backBubble($quitAsk, text: "这套还没有做完，已经答了 \(answeredCount) 题还没收卷，现在走会丢掉作答。") {
             dismiss()

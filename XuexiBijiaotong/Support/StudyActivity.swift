@@ -19,7 +19,7 @@ struct StudyActivityAttributes: ActivityAttributes {
 }
 
 #if canImport(ActivityKit)
-@available(iOS 16.1, *)
+@available(iOS 16.2, *)
 enum StudyLive {
     static func start(kind: String, title: String, icon: String, total: Int, deck: String = "") {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
