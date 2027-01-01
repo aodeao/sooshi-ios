@@ -1,0 +1,49 @@
+name: build-unsigned-ipa
+
+# 手动触发。产物是未签名的 ipa，下载后用 Sideloadly / AltStore 用你自己的 Apple ID 签一下就能装。
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 环境检查
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (no signing)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project XuexiBijiaotong.xcodeproj \
+            -scheme XuexiBijiaotong \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package ipa
+        run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/XuexiBijiaotong.app out/Payload/
+          cd out && zip -qry XuexiBijiaotong-unsigned.ipa Payload
+          ls -la XuexiBijiaotong-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XuexiBijiaotong-unsigned-ipa
+          path: out/XuexiBijiaotong-unsigned.ipa

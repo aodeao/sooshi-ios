@@ -1,0 +1,15 @@
+# XcodeGen 生成物，不入库（workflow 里会重新生成）
+*.xcodeproj/
+*.xcworkspace/
+
+# 构建产物
+build/
+DerivedData/
+out/
+*.ipa
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+*.xcuserstate
+xcuserdata/
