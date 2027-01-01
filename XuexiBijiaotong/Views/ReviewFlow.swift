@@ -685,6 +685,20 @@ struct ReviewRunView: View {
         if !item.translation.isEmpty { translationOpen.insert(item.id) }
     }
 
+    private func loadExplain(_ item: ReviewItem) async {
+        guard !explainBusy else { return }
+        explainBusy = true
+        defer { explainBusy = false }
+        do {
+            let text = try await app.api.aiAsk(
+                questionId: item.id,
+                question: "这题的正确答案是「\(item.answer)」。请按得分点讲这道题的解析：为什么这个答案是对的，易错点在哪，用三到五句话说清楚。")
+            explainText[item.id] = text.isEmpty ? "AI 这次没写出来，再点一次试试" : text
+        } catch {
+            explainText[item.id] = "AI 解析失败：\(error.localizedDescription)"
+        }
+    }
+
     private func judge(_ item: ReviewItem) async {
         let typed = (reviewAnswers[item.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let manual = (plainAnswer[item.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
