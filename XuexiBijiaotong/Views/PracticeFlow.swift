@@ -836,44 +836,6 @@ struct OptionsBlock: View {
 
 // MARK: - 句中挖空
 
-struct ClozeStemView: View {
-    let segments: [String]
-    let values: [String]
-    let locked: Bool
-    var onChange: (Int, String) -> Void
-
-    /* 句子和挖空在同一行：前面是原文，紧跟一个能直接输入的格子，不拆成「空一 / 空二」 */
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    if !segment.isEmpty {
-                        Text(segment)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Theme.text)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .layoutPriority(1)
-                    }
-                    if index < segments.count - 1 {
-                        TextField("填写", text: Binding(
-                            get: { index < values.count ? values[index] : "" },
-                            set: { onChange(index, $0) }
-                        ))
-                        .font(.system(size: 15))
-                        .multilineTextAlignment(.center)
-                        .frame(minWidth: 84, maxWidth: 120)
-                        .padding(.horizontal, 8).padding(.vertical, 5)
-                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(Theme.primary.opacity(0.35), lineWidth: 1))
-                        .disabled(locked)
-                    }
-                }
-            }
-        }
-    }
-}
-
 // MARK: - 判分反馈
 
 struct FeedbackBlock: View {
