@@ -330,6 +330,7 @@ struct PracticeRunView: View {
     @State private var aiLogs: [Int: [(String, String)]] = [:]
     @State private var aiBusy = false
     @State private var aiLogHeight: CGFloat = 0
+    @State private var offlineNote: String?
 
     private var items: [AttemptItem] { bundle.items }
     private var current: AttemptItem? { idx < items.count ? items[idx] : nil }
@@ -348,6 +349,7 @@ struct PracticeRunView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let item = current {
                 topBar(item)
+                if let offlineNote { offlineBar(offlineNote) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         questionCard(item)
@@ -363,7 +365,10 @@ struct PracticeRunView: View {
                     .animation(.easeOut(duration: 0.28), value: barIn)
             }
         }
-        .onAppear { barIn = true }
+        .onAppear {
+            barIn = true
+            Task { await flushLoop() }
+        }
         .pageBackground()
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
@@ -797,6 +802,39 @@ struct PracticeRunView: View {
         .background(.ultraThinMaterial)
     }
 
+    /// 没网时不阻塞做题：交卷/判题先存本机，联网后自动补
+    private func flushLoop() async {
+        while !Task.isCancelled {
+            let n = await OfflineRunner.flush(app.api)
+            if n > 0 {
+                await MainActor.run { offlineNote = "已补交 \(n) 件离线记录" }
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                if OfflineStore.shared.count == 0 {
+                    await MainActor.run { offlineNote = nil }
+                }
+                continue
+            }
+            try? await Task.sleep(nanoseconds: 20_000_000_000)
+        }
+    }
+
+    private func offlineBar(_ text: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "wifi.slash").font(.system(size: 11, weight: .semibold))
+            Text(text)
+                .font(.system(size: 12, weight: .semibold))
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(Color(hex: 0xB45309))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color(hex: 0xFEF3C7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+    }
+
     private func barLabel(_ title: String, icon: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon).font(.system(size: 12, weight: .semibold))
@@ -877,7 +915,14 @@ struct PracticeRunView: View {
             }
             checked[item.id] = result
         } catch {
-            errorText = error.localizedDescription
+            if NetErr.isOffline(error) {
+                OfflineStore.shared.enqueue(OfflineJob(
+                    kind: item.type == "fill" ? "aiGrade" : "check",
+                    attemptId: bundle.attemptId, questionId: item.id, answer: answer))
+                offlineNote = "现在没网 · 这题先记着，联网后自动补判（共 \(OfflineStore.shared.count) 件待补）"
+            } else {
+                errorText = error.localizedDescription
+            }
         }
     }
 
@@ -919,7 +964,14 @@ struct PracticeRunView: View {
             aiLogs.removeAll()
             showResult = true
         } catch {
-            errorText = error.localizedDescription
+            if NetErr.isOffline(error) {
+                var map: [String: String] = [:]
+                for (k, v) in payload { map[String(k)] = v }
+                OfflineStore.shared.enqueue(OfflineJob(kind: "submit", attemptId: bundle.attemptId, answers: map))
+                offlineNote = "现在没网 · 这套卷和作答已存在本机，联网后自动交"
+            } else {
+                errorText = error.localizedDescription
+            }
         }
     }
 
@@ -930,7 +982,12 @@ struct PracticeRunView: View {
             report = try await app.api.finishAttempt(attemptId: bundle.attemptId)
             showResult = true
         } catch {
-            errorText = error.localizedDescription
+            if NetErr.isOffline(error) {
+                OfflineStore.shared.enqueue(OfflineJob(kind: "finish", attemptId: bundle.attemptId))
+                offlineNote = "现在没网 · 这套卷已存在本机，联网后自动交"
+            } else {
+                errorText = error.localizedDescription
+            }
         }
     }
 

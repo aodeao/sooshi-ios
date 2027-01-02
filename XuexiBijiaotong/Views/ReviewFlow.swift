@@ -282,6 +282,7 @@ struct ReviewRunView: View {
     @State private var qaQuestion = ""
     @State private var qaBusy = false
     @State private var qaLogHeight: CGFloat = 0
+    @State private var offlineNote: String?
 
     private var current: ReviewItem? { idx < items.count ? items[idx] : nil }
 
@@ -298,6 +299,19 @@ struct ReviewRunView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let item = current {
                 topBar(item)
+                if let offlineNote {
+                    HStack(spacing: 6) {
+                        Image(systemName: "wifi.slash").font(.system(size: 11, weight: .semibold))
+                        Text(offlineNote).font(.system(size: 12, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Color(hex: 0xB45309))
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Color(hex: 0xFEF3C7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .padding(.horizontal, 16)
+                    .padding(.top, 6)
+                }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         card(item)
@@ -322,7 +336,23 @@ struct ReviewRunView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
-        .onAppear { barIn = true }
+        .onAppear {
+            barIn = true
+            Task {
+                while !Task.isCancelled {
+                    let n = await OfflineRunner.flush(app.api)
+                    if n > 0 {
+                        await MainActor.run { offlineNote = "已补交 \(n) 件离线记录" }
+                        try? await Task.sleep(nanoseconds: 3_000_000_000)
+                        if OfflineStore.shared.count == 0 {
+                            await MainActor.run { offlineNote = nil }
+                        }
+                        continue
+                    }
+                    try? await Task.sleep(nanoseconds: 20_000_000_000)
+                }
+            }
+        }
         .task { await load() }
         .onChange(of: items.count) { count in
             guard count > 0 else { return }
@@ -595,6 +625,9 @@ struct ReviewRunView: View {
                 if let r = judgeResult[item.id] {
                     FeedbackBlock(result: r)
                 }
+
+                /* 问问 AI 跟着题目走，放在题卡里，不挤在底部按键上 */
+                askAISection(item)
             }
         }
     }
@@ -613,8 +646,6 @@ struct ReviewRunView: View {
                 }
                 .buttonStyle(.plain)
             } else {
-                askAISection(item)
-
                 /* 普通背不给三档自评，只有艾宾浩斯要 */
                 if config.mode == "ebb" {
                     HStack(spacing: 8) {
@@ -822,7 +853,16 @@ struct ReviewRunView: View {
             busy = true
             Task {
                 grades[item.id] = value
-                try? await app.api.reviewGrade(questionId: item.id, grade: value, mode: config.mode)
+                do {
+                    try await app.api.reviewGrade(questionId: item.id, grade: value, mode: config.mode)
+                } catch {
+                    if NetErr.isOffline(error) {
+                        OfflineStore.shared.enqueue(OfflineJob(kind: "reviewGrade",
+                                                              questionId: item.id,
+                                                              grade: value, mode: config.mode))
+                        offlineNote = "现在没网 · 这次评价已存本机，联网后自动补上"
+                    }
+                }
                 busy = false
                 next()
             }
