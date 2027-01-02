@@ -103,7 +103,8 @@ struct EditProfileView: View {
                     }
                 }
                 .frame(width: 60, height: 60)
-                .shadow(color: .black.opacity(0.08), radius: 9, x: 0, y: 3)
+                .glassAvatarRim(lineWidth: 1.3)
+                .shadow(color: .black.opacity(0.10), radius: 9, x: 0, y: 3)
 
                 VStack(alignment: .leading, spacing: 8) {
                     PhotosPicker(selection: $pickerItem, matching: .images) {

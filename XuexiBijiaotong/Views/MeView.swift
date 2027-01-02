@@ -256,35 +256,15 @@ struct AvatarGlass: View {
     @EnvironmentObject private var app: AppState
 
     var body: some View {
-        /* 头像就直接是圆的，不套玻璃环、不描边 */
+        /* 头像：不套玻璃环。玻璃感只在边缘内侧——顶部强受光、两侧衰减、底部一点反光，
+           外缘压一条 0.8pt 暗键线收边（对齐 iOS 26 Liquid Glass 的受光方向） */
         avatarContent
             .frame(width: 72, height: 72)
             .clipShape(Circle())
-            .shadow(color: .black.opacity(0.08), radius: 10, x: 0, y: 4)
+            .glassAvatarRim(lineWidth: 1.6)
+            .shadow(color: .black.opacity(0.10), radius: 10, x: 0, y: 4)
     }
 
-    @ViewBuilder
-    private var glassRing: some View {
-        if #available(iOS 26.0, *) {
-            Circle()
-                .fill(Color.clear)
-                .frame(width: 80, height: 80)
-                .glassEffect(.regular, in: Circle())
-                .overlay(
-                    Circle().strokeBorder(
-                        LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.06)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: 1.2
-                    )
-                )
-                .shadow(color: .black.opacity(0.10), radius: 12, y: 4)
-        } else {
-            Circle()
-                .fill(Theme.primarySoft)
-                .frame(width: 80, height: 80)
-                .overlay(Circle().strokeBorder(Theme.line, lineWidth: 1))
-        }
-    }
 
     @ViewBuilder
     private var avatarContent: some View {
@@ -306,5 +286,32 @@ struct AvatarGlass: View {
             .foregroundStyle(.white)
             .frame(width: 64, height: 64)
             .background(Theme.grad, in: Circle())
+    }
+}
+
+/* 头像玻璃受光：光全在边缘内侧，不在外面套一圈（否则就是甜甜圈） */
+extension View {
+    func glassAvatarRim(lineWidth: CGFloat = 1.5) -> some View {
+        self
+            .overlay {
+                Circle().strokeBorder(
+                    LinearGradient(
+                        gradient: Gradient(stops: [
+                            .init(color: .white.opacity(0.62), location: 0.00),
+                            .init(color: .white.opacity(0.12), location: 0.40),
+                            .init(color: .white.opacity(0.05), location: 0.62),
+                            .init(color: .white.opacity(0.22), location: 1.00),
+                        ]),
+                        startPoint: .top, endPoint: .bottom
+                    ),
+                    lineWidth: lineWidth
+                )
+                .allowsHitTesting(false)
+            }
+            .overlay {
+                Circle()
+                    .strokeBorder(Color.black.opacity(0.15), lineWidth: 0.8)
+                    .allowsHitTesting(false)
+            }
     }
 }
