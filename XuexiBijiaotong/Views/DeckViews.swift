@@ -16,17 +16,22 @@ struct SubjectDecksView: View {
                 NavigationLink {
                     QuestionListView(deck: deck)
                 } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(deck.name).font(.body.weight(.medium))
-                        HStack(spacing: 6) {
-                            Text("\(deck.count) 题")
-                            if !deck.note.isEmpty {
-                                Text("·")
-                                Text(deck.note).lineLimit(1)
+                    HStack(spacing: 12) {
+                        LineIcon(glyph: .paperDoc, size: 17, tint: Theme.primaryDark, lineWidth: 1.6)
+                            .frame(width: 34, height: 34)
+                            .background(Theme.primarySoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(deck.name).font(.body.weight(.medium))
+                            HStack(spacing: 6) {
+                                Text("\(deck.count) 题")
+                                if !deck.note.isEmpty {
+                                    Text("·")
+                                    Text(deck.note).lineLimit(1)
+                                }
                             }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                         }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 2)
                 }
