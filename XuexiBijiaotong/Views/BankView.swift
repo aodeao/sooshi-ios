@@ -352,19 +352,19 @@ struct TemplateSheet: View {
         let id = UUID()
         let title: String
         let detail: String
-        let icon: String
+        let glyph: Glyph
         let path: String
         let filename: String
     }
 
     private let items: [Tpl] = [
-        Tpl(title: "非语言类科目模板", detail: "单选 / 多选 / 判断 / 填空 / 简答", icon: "📄",
+        Tpl(title: "非语言类科目模板", detail: "单选 / 多选 / 判断 / 填空 / 简答", glyph: .doc,
             path: "/assets/templates/import-template-general.docx", filename: "非语言类科目导入模板.docx"),
-        Tpl(title: "语言类科目模板", detail: "阅读理解 / 翻译 / 单选，带文章与译文", icon: "🌐",
+        Tpl(title: "语言类科目模板", detail: "阅读理解 / 翻译 / 单选，带文章与译文", glyph: .paperDoc,
             path: "/assets/templates/import-template-lang.docx", filename: "语言类科目导入模板.docx"),
-        Tpl(title: "JSON 结构化模板", detail: "AI 生成 / 批量导入最快，含顺序无关分组示例", icon: "🧩",
+        Tpl(title: "JSON 结构化模板", detail: "AI 生成 / 批量导入最快，含顺序无关分组示例", glyph: .code,
             path: "/assets/templates/import-template.json", filename: "题库JSON模板.json"),
-        Tpl(title: "格式规范说明", detail: "丢给 AI，它就懂该怎么出题", icon: "📘",
+        Tpl(title: "格式规范说明", detail: "丢给 AI，它就懂该怎么出题", glyph: .text,
             path: "/assets/templates/import-format-spec.md", filename: "题库导入格式规范.md"),
     ]
 
@@ -381,7 +381,7 @@ struct TemplateSheet: View {
                         Button { Task { await download(item) } } label: {
                             GlassCard(padding: 14) {
                                 HStack(spacing: 12) {
-                                    Text(item.icon).font(.system(size: 18))
+                                    LineIcon(glyph: item.glyph, size: 18, tint: Theme.primaryDark, lineWidth: 1.7)
                                         .frame(width: 36, height: 36)
                                         .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     VStack(alignment: .leading, spacing: 3) {

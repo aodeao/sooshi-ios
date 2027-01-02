@@ -34,7 +34,7 @@ struct PracticePickView: View {
                 } else {
                     if totalQuestions > 0 {
                         NavigationLink { PracticeSetupView(deck: nil, title: "全部题库") } label: {
-                            SubjectPickRow(icon: "🎲", name: "全部题库混合练",
+                            SubjectPickRow(glyph: .books, name: "全部题库混合练",
                                            meta: "所有科目混在一起随机出题",
                                            num: "\(totalQuestions)")
                         }
@@ -43,7 +43,7 @@ struct PracticePickView: View {
 
                     ForEach(subjects) { subject in
                         NavigationLink { PracticeDeckListView(subject: subject) } label: {
-                            SubjectPickRow(icon: "📘", name: subject.name,
+                            SubjectPickRow(glyph: .subject, name: subject.name,
                                            meta: "\(subject.deckCount) 个习题集 · \(subject.questionCount) 道题",
                                            num: nil)
                         }
@@ -73,7 +73,7 @@ struct PracticePickView: View {
 
 /// 一个科目 / 全部题库的行
 struct SubjectPickRow: View {
-    var icon: String
+    var glyph: Glyph
     var name: String
     var meta: String
     var num: String?
@@ -81,8 +81,7 @@ struct SubjectPickRow: View {
     var body: some View {
         GlassCard(padding: 14) {
             HStack(spacing: 12) {
-                Text(icon)
-                    .font(.system(size: 18))
+                LineIcon(glyph: glyph, size: 18, tint: Theme.primaryDark, lineWidth: 1.7)
                     .frame(width: 38, height: 38)
                     .background(Theme.primarySoft, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
 
@@ -137,7 +136,7 @@ struct PracticeDeckListView: View {
                 } else {
                     ForEach(decks) { deck in
                         NavigationLink { PracticeSetupView(deck: deck, title: deck.name) } label: {
-                            SubjectPickRow(icon: "📄", name: deck.name,
+                            SubjectPickRow(glyph: .paperDoc, name: deck.name,
                                            meta: "\(deck.count) 道题" + (deck.note.isEmpty ? "" : " · " + deck.note),
                                            num: nil)
                         }

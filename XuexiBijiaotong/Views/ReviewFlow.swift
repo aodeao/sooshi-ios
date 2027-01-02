@@ -31,7 +31,7 @@ struct ReviewPickView: View {
                 } else {
                     if totalQuestions > 0 {
                         NavigationLink { ReviewSetupView(deck: nil, title: "全部题库") } label: {
-                            SubjectPickRow(icon: "🎲", name: "全部题库混合背",
+                            SubjectPickRow(glyph: .books, name: "全部题库混合背",
                                            meta: "所有科目混在一起，按记忆曲线随机背",
                                            num: "\(totalQuestions)")
                         }
@@ -40,7 +40,7 @@ struct ReviewPickView: View {
 
                     ForEach(subjects) { subject in
                         NavigationLink { ReviewDeckListView(subject: subject) } label: {
-                            SubjectPickRow(icon: "📘", name: subject.name,
+                            SubjectPickRow(glyph: .subject, name: subject.name,
                                            meta: "\(subject.deckCount) 个习题集 · \(subject.questionCount) 道题",
                                            num: nil)
                         }
@@ -92,7 +92,7 @@ struct ReviewDeckListView: View {
                 } else {
                     ForEach(decks) { deck in
                         NavigationLink { ReviewSetupView(deck: deck, title: deck.name) } label: {
-                            SubjectPickRow(icon: "📄", name: deck.name,
+                            SubjectPickRow(glyph: .paperDoc, name: deck.name,
                                            meta: "\(deck.count) 道题" + (deck.note.isEmpty ? "" : " · " + deck.note),
                                            num: nil)
                         }
