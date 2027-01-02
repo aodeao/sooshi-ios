@@ -40,7 +40,7 @@ struct StudyLiveWidget: Widget {
                 }
                 /* 右边：学习比较通自己的 logo */
                 DynamicIslandExpandedRegion(.trailing) {
-                    LogoBadge(size: 46)
+                    LogoBadge(size: 40)
                         .padding(.trailing, 6)
                         .padding(.top, 4)
                 }

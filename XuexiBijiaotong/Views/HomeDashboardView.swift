@@ -239,16 +239,21 @@ struct ServiceTile: View {
     var tint: Color = Theme.primaryDark
     let url: String
     @Environment(\.openURL) private var openURL
+    @Environment(\.colorScheme) private var scheme
+
+    /* 跟首页入口方块同一套：暗色下压暗底色、字换成亮色 */
+    private var bg: Color { scheme == .dark ? color.opacity(0.22) : color }
+    private var ink: Color { scheme == .dark ? Theme.text : tint }
 
     var body: some View {
         NavigationLink {
             ServiceView(page: ServicePage(title: text, url: url))
         } label: {
             VStack(spacing: 9) {
-                LineIcon(glyph: glyph, size: 26, tint: tint, lineWidth: 1.8)
+                LineIcon(glyph: glyph, size: 26, tint: ink, lineWidth: 1.8)
                 Text(text)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.text)
+                    .foregroundStyle(ink)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
@@ -257,9 +262,9 @@ struct ServiceTile: View {
             .padding(.bottom, 13)
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
-            .background(color, in: RoundedRectangle(cornerRadius: Theme.radiusLG, style: .continuous))
+            .background(bg, in: RoundedRectangle(cornerRadius: Theme.radiusLG, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Theme.radiusLG, style: .continuous)
-                .strokeBorder(tint.opacity(0.16), lineWidth: 1))
+                .strokeBorder(ink.opacity(0.16), lineWidth: 1))
         }
         .buttonStyle(.plain)
     }

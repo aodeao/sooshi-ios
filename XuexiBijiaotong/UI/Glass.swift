@@ -140,12 +140,23 @@ struct EntryTile: View {
     var color: Color = Theme.primarySoft
     var tint: Color = Theme.primaryDark
 
+    @Environment(\.colorScheme) private var scheme
+
+    /* 浅色主题：浅底 + 深色字；暗色主题：同色压暗成深底 + 亮字。
+       两边都靠 tint 那一系颜色，别用 Theme.text 直接上去，暗色会变成浅底白字看不清。 */
+    private var bg: Color {
+        scheme == .dark ? color.opacity(0.22) : color
+    }
+    private var ink: Color {
+        scheme == .dark ? Theme.text : tint
+    }
+
     var body: some View {
         VStack(spacing: 9) {
-            LineIcon(glyph: glyph, size: 26, tint: tint, lineWidth: 1.8)
+            LineIcon(glyph: glyph, size: 26, tint: ink, lineWidth: 1.8)
             Text(text)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.text)
+                .foregroundStyle(ink)
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
@@ -155,9 +166,9 @@ struct EntryTile: View {
         .padding(.horizontal, 6)
         .frame(maxWidth: .infinity)
         /* 底色铺满整块按钮，不再是图标底下一个色块 */
-        .background(color, in: RoundedRectangle(cornerRadius: Theme.radiusLG, style: .continuous))
+        .background(bg, in: RoundedRectangle(cornerRadius: Theme.radiusLG, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Theme.radiusLG, style: .continuous)
-            .strokeBorder(tint.opacity(0.16), lineWidth: 1))
+            .strokeBorder(ink.opacity(0.16), lineWidth: 1))
         .contentShape(RoundedRectangle(cornerRadius: Theme.radiusLG, style: .continuous))
     }
 }
