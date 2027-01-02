@@ -2,28 +2,27 @@ import SwiftUI
 import WidgetKit
 import ActivityKit
 
+/* 灵动岛 / 锁屏实时活动：上面写正在做什么、做的是哪一套，中间进度条，
+   点它回到 App。logo 用代码画的同一套几何（不依赖图片资源，避免缺图出灰块）。 */
+
 struct StudyLiveWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: StudyActivityAttributes.self) { context in
+            /* 锁屏 / 通知中心样式 */
             HStack(spacing: 12) {
-                AppLogoView(size: 26)
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack {
-                        Text(context.state.title).font(.system(size: 15, weight: .semibold))
-                        Spacer()
-                        Text("\(context.state.done)/\(context.state.total)")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                    ProgressView(value: Double(context.state.done),
-                                 total: Double(max(context.state.total, 1)))
+                LogoBadge(size: 28)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(headline(context))
+                        .font(.system(size: 15, weight: .semibold))
+                        .lineLimit(1)
+                    Text(context.state.title)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                    ProgressView(value: ratio(context))
                         .tint(.indigo)
-                    if !context.state.deck.isEmpty {
-                        Text(context.state.deck)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
+                    Text(progressText(context))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
                 }
             }
             .padding(14)
@@ -32,16 +31,13 @@ struct StudyLiveWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    AppLogoView(size: 22)
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    Text("\(context.state.done)/\(context.state.total)")
-                        .font(.system(size: 13, weight: .semibold))
+                    LogoBadge(size: 24)
+                        .padding(.leading, 2)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 1) {
-                        /* 正在做/背的是哪一套 */
-                        Text(context.state.deck.isEmpty ? context.state.title : context.state.deck)
+                        /* 正在做的那一套 */
+                        Text(headline(context))
                             .font(.system(size: 14, weight: .semibold))
                             .lineLimit(1)
                         Text(context.state.title)
@@ -50,41 +46,98 @@ struct StudyLiveWidget: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 5) {
-                        ProgressView(value: Double(context.state.done),
-                                     total: Double(max(context.state.total, 1)))
+                    VStack(spacing: 6) {
+                        ProgressView(value: ratio(context))
                             .tint(.indigo)
-                        if !context.state.deck.isEmpty {
-                            Text(context.state.deck)
+                        /* 底部这行是进度，不再重复显示套名 */
+                        HStack(spacing: 6) {
+                            Text("进度")
                                 .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                            Spacer(minLength: 8)
+                            Text(progressText(context))
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
             } compactLeading: {
-                AppLogoView(size: 16)
+                LogoBadge(size: 16)
             } compactTrailing: {
                 Text("\(context.state.done)/\(context.state.total)")
                     .font(.system(size: 12, weight: .semibold))
             } minimal: {
-                AppLogoView(size: 16)
+                LogoBadge(size: 16)
             }
             .keylineTint(.indigo)
         }
     }
+
+    private func headline(_ context: ActivityViewContext<StudyActivityAttributes>) -> String {
+        context.state.deck.isEmpty ? context.state.title : context.state.deck
+    }
+
+    private func ratio(_ context: ActivityViewContext<StudyActivityAttributes>) -> Double {
+        let total = max(context.state.total, 1)
+        return min(1, max(0, Double(context.state.done) / Double(total)))
+    }
+
+    private func progressText(_ context: ActivityViewContext<StudyActivityAttributes>) -> String {
+        "\(context.state.done) / \(max(context.state.total, 1)) 题"
+    }
 }
 
 
-/* 灵动岛和锁屏上显示 App 自己的图标，不用 emoji */
-struct AppLogoView: View {
+/* App 图标：代码画的圆角渐变底 + 书本字形，和 App 里 LogoMark 同一套几何。
+   不用 asset 图片，避免 Widget 里取不到图时显示灰块。 */
+struct LogoBadge: View {
     var size: CGFloat
+
     var body: some View {
-        Image("AppLogo")
-            .resizable()
-            .scaledToFill()
-            .frame(width: size, height: size)
-            .clipShape(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0.357, green: 0.357, blue: 0.839),
+                                              Color(red: 0.486, green: 0.486, blue: 0.910)],
+                                     startPoint: .topLeading,
+                                     endPoint: .bottomTrailing))
+            LogoGlyph()
+                .stroke(Color.white,
+                        style: StrokeStyle(lineWidth: max(1.0, size * 0.062),
+                                           lineCap: .round, lineJoin: .round))
+                .frame(width: size * 0.62, height: size * 0.62)
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+struct LogoGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let s = min(rect.width, rect.height) / 24
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + x * s, y: rect.minY + y * s)
+        }
+        /* 左侧书页 */
+        p.move(to: pt(12, 6.4))
+        p.addLine(to: pt(5.2, 4.6))
+        p.addLine(to: pt(5.2, 17.4))
+        p.addLine(to: pt(12, 19.2))
+        p.closeSubpath()
+        /* 右侧书页 */
+        p.move(to: pt(12, 6.4))
+        p.addLine(to: pt(18.8, 4.6))
+        p.addLine(to: pt(18.8, 17.4))
+        p.addLine(to: pt(12, 19.2))
+        p.closeSubpath()
+        /* 书脊 */
+        p.move(to: pt(12, 6.4))
+        p.addLine(to: pt(12, 19.2))
+        /* 右页两行字 */
+        p.move(to: pt(14.2, 9.6))
+        p.addLine(to: pt(16.8, 9.6))
+        p.move(to: pt(14.2, 12.6))
+        p.addLine(to: pt(16.8, 12.6))
+        return p
     }
 }
 
