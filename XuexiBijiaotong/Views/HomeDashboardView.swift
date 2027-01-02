@@ -170,7 +170,7 @@ struct HomeDashboardView: View {
     private func deckCard(_ deck: Deck) -> some View {
         GlassCard(padding: 14) {
             HStack(spacing: 12) {
-                LineIcon(glyph: .deck, size: 20, tint: Theme.primaryDark, lineWidth: 1.7)
+                LineIcon(glyph: .paperDoc, size: 20, tint: Theme.primaryDark, lineWidth: 1.7)
                     .frame(width: 38, height: 38)
                     .background(Theme.primarySoft, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
@@ -344,7 +344,7 @@ struct DeckPickerView: View {
                     NavigationLink { QuestionListView(deck: deck) } label: {
                         GlassCard(padding: 14) {
                             HStack(spacing: 12) {
-                                LineIcon(glyph: .deck, size: 20, tint: Theme.primaryDark, lineWidth: 1.7)
+                                LineIcon(glyph: .paperDoc, size: 20, tint: Theme.primaryDark, lineWidth: 1.7)
                                     .frame(width: 38, height: 38)
                                     .background(Theme.primarySoft, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                                 VStack(alignment: .leading, spacing: 3) {

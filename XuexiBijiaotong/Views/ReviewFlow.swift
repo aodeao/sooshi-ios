@@ -22,7 +22,7 @@ struct ReviewPickView: View {
                 } else if subjects.isEmpty {
                     GlassCard {
                         VStack(spacing: 8) {
-                            LineIcon(glyph: .deck, size: 32, tint: Theme.muted, lineWidth: 1.6)
+                            LineIcon(glyph: .subject, size: 32, tint: Theme.muted, lineWidth: 1.6)
                             Text("还没有科目和题目")
                                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.muted)
                         }

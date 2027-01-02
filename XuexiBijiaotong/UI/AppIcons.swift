@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /* 手画的图标：24×24 网格、统一 1.7 线宽、圆头圆角连接。
    不用 emoji，也不用系统符号 —— 首页 logo 和每个入口各自一笔一笔画出来，
@@ -20,8 +21,31 @@ enum Glyph {
     case download      // 导出：箭头进托盘
     case share         // 分享：箭头出托盘
     case lock          // 安全：锁
+    case home          // 底栏：首页
+    case user          // 底栏 / 我的：人
+    case subject       // 科目：文件夹（装多份卷的容器）
+    case paperDoc      // 试卷 / 习题集：单张折角纸 + 题线
+    case file          // 云盘：其他文件（空折角纸）
+    case doc           // Word：折角纸 + 三行字
+    case pdf           // PDF：折角纸 + 字母 P
+    case sheet         // Excel：折角纸 + 表格
+    case slide         // PPT：折角纸 + 播放三角
+    case code          // JSON / HTML：折角纸 + 尖括号
+    case text          // TXT / MD：折角纸 + 两行字
+    case video         // 视频：胶片 + 播放三角
+    case audio         // 音频：双八分音符
+    case zip           // 压缩包：折角纸 + 拉链
+    case image         // 图片：相框 + 山与日
+    case streak        // 连续学习：火苗（带内焰）
+    case days          // 累计学习天数：日历 + 勾
+    case wrongCount    // 错题总数：圆 + 叉
+    case dueReview     // 今日待复习：沙漏
+    case aiJudge       // AI 判题与解析：四角星 + 小星
+    case account       // 账户设置：盾牌 + 勾
+    case editProfile   // 编辑资料：笔 + 底线
 
     // MARK: - 描边
+
 
     var strokes: [Path] {
         switch self {
@@ -142,6 +166,167 @@ enum Glyph {
                 line([(15.4, 6.0), (15.4, 11.2)]),
                 line([(8.6, 13.2), (8.6, 18.4)])
             ]
+
+        case .home:
+            return [
+                line([(3.6, 10.4), (12, 3.6), (20.4, 10.4)]),
+                line([(5.6, 9.2), (5.6, 19.2), (18.4, 19.2), (18.4, 9.2)]),
+                line([(9.8, 19.2), (9.8, 13.4), (14.2, 13.4), (14.2, 19.2)])
+            ]
+
+        case .user:
+            return [
+                circle(12, 8.6, 3.6),
+                arc(center: (12, 20.4), radius: 7.2, from: 180, to: 360)
+            ]
+
+        case .subject:
+            return [line([(2.8, 20.0), (2.8, 7.2), (9.0, 7.2), (11.2, 9.6), (21.2, 9.6), (21.2, 20.0)], closed: true)]
+
+        case .paperDoc:
+            return [
+                line([(5.0, 3.0), (13.6, 3.0), (18.6, 8.0), (18.6, 21.0), (5.0, 21.0)], closed: true),
+                line([(13.6, 3.0), (13.6, 8.0), (18.6, 8.0)]),
+                line([(8.2, 12.4), (15.2, 12.4)]),
+                line([(8.2, 15.8), (15.2, 15.8)]),
+                line([(8.2, 19.2), (12.6, 19.2)])
+            ]
+
+        case .file:
+            return [
+                line([(6.2, 2.6), (14.4, 2.6), (18.8, 7.0), (18.8, 21.4), (6.2, 21.4)], closed: true),
+                line([(14.4, 2.6), (14.4, 7.0), (18.8, 7.0)])
+            ]
+
+        case .doc:
+            return sheetPaper + [
+                line([(9.2, 12.6), (15.8, 12.6)]),
+                line([(9.2, 15.8), (15.8, 15.8)]),
+                line([(9.2, 19.0), (13.2, 19.0)])
+            ]
+
+        case .pdf:
+            return sheetPaper + [
+                line([(9.8, 19.6), (9.8, 11.4), (11.8, 11.4)]),
+                arc(center: (11.8, 13.6), radius: 2.2, from: 270, to: 90)
+            ]
+
+        case .sheet:
+            return sheetPaper + [
+                roundRect(8.6, 11.8, 7.0, 7.6, 1.0),
+                line([(8.6, 15.6), (15.6, 15.6)]),
+                line([(12.1, 11.8), (12.1, 19.4)])
+            ]
+
+        case .slide:
+            return sheetPaper + [
+                line([(10.2, 11.8), (16.2, 15.2), (10.2, 18.6)], closed: true)
+            ]
+
+        case .code:
+            return sheetPaper + [
+                line([(12.2, 11.2), (9.0, 14.8), (12.2, 18.4)]),
+                line([(14.6, 11.2), (17.8, 14.8), (14.6, 18.4)])
+            ]
+
+        case .text:
+            return sheetPaper + [
+                line([(9.2, 13.2), (15.8, 13.2)]),
+                line([(9.2, 17.0), (12.8, 17.0)])
+            ]
+
+        case .image:
+            return [
+                roundRect(2.8, 4.6, 18.4, 14.4, 2.4),
+                circle(8.6, 9.6, 1.9),
+                line([(4.2, 18.2), (10.2, 12.4), (13.4, 15.6), (16.6, 11.8), (20.4, 16.2)])
+            ]
+
+        case .video:
+            var v: [Path] = [roundRect(2.6, 6.0, 18.8, 12.0, 2.2)]
+            for y in [9.0, 12.0, 15.0] as [CGFloat] {
+                v.append(line([(5.4, y), (5.4, y + 1.8)]))
+                v.append(line([(18.6, y), (18.6, y + 1.8)]))
+            }
+            v.append(line([(10.2, 9.6), (15.2, 12.0), (10.2, 14.4)], closed: true))
+            return v
+
+        case .audio:
+            var tone = Path()
+            tone.move(to: CGPoint(x: 11.3, y: 17.2))
+            tone.addLine(to: CGPoint(x: 11.3, y: 6.8))
+            tone.addQuadCurve(to: CGPoint(x: 16.2, y: 8.8), control: CGPoint(x: 15.0, y: 6.2))
+            tone.addLine(to: CGPoint(x: 16.2, y: 12.8))
+            return [tone]
+
+        case .zip:
+            return sheetPaper + [
+                line([(12.5, 3.2), (12.5, 21.0)]),
+                line([(10.9, 6.4), (14.1, 6.4)]),
+                line([(10.9, 9.2), (14.1, 9.2)]),
+                line([(10.9, 12.0), (14.1, 12.0)]),
+                roundRect(10.5, 14.6, 4.0, 4.0, 1.0)
+            ]
+
+        case .streak:
+            var flame = Path()
+            flame.move(to: CGPoint(x: 12, y: 2.6))
+            flame.addQuadCurve(to: CGPoint(x: 16.0, y: 8.4), control: CGPoint(x: 14.6, y: 5.6))
+            flame.addQuadCurve(to: CGPoint(x: 15.6, y: 11.8), control: CGPoint(x: 18.4, y: 10.2))
+            flame.addQuadCurve(to: CGPoint(x: 17.2, y: 16.6), control: CGPoint(x: 18.6, y: 14.6))
+            flame.addQuadCurve(to: CGPoint(x: 12, y: 21.2), control: CGPoint(x: 16.2, y: 19.8))
+            flame.addQuadCurve(to: CGPoint(x: 6.8, y: 16.4), control: CGPoint(x: 8.0, y: 19.8))
+            flame.addQuadCurve(to: CGPoint(x: 7.2, y: 10.8), control: CGPoint(x: 5.6, y: 13.4))
+            flame.addQuadCurve(to: CGPoint(x: 10.4, y: 8.6), control: CGPoint(x: 8.6, y: 9.4))
+            flame.addQuadCurve(to: CGPoint(x: 12, y: 2.6), control: CGPoint(x: 10.0, y: 6.6))
+            var core = Path()
+            core.move(to: CGPoint(x: 12, y: 11.0))
+            core.addQuadCurve(to: CGPoint(x: 12.4, y: 17.6), control: CGPoint(x: 13.6, y: 14.0))
+            return [flame, core]
+
+        case .days:
+            return [
+                roundRect(3.4, 5.4, 17.2, 15.2, 2.6),
+                line([(7.8, 2.8), (7.8, 7.2)]),
+                line([(16.2, 2.8), (16.2, 7.2)]),
+                line([(3.4, 10.0), (20.6, 10.0)]),
+                line([(8.4, 15.8), (11.2, 18.4), (16.2, 12.6)])
+            ]
+
+        case .wrongCount:
+            return [
+                circle(12, 12, 8.8),
+                line([(8.8, 8.8), (15.2, 15.2)]),
+                line([(15.2, 8.8), (8.8, 15.2)])
+            ]
+
+        case .dueReview:
+            return [
+                line([(11.1, 12), (6.4, 20.6), (17.6, 20.6), (12.9, 12), (6.4, 3.4), (17.6, 3.4), (11.1, 12)], closed: true),
+                line([(5.2, 3.4), (18.8, 3.4)]),
+                line([(5.2, 20.6), (18.8, 20.6)])
+            ]
+
+        case .aiJudge:
+            return [
+                line([(12, 3.0), (14.0, 9.9), (20.8, 12), (14.0, 14.1), (12, 21.0),
+                      (10.0, 14.1), (3.2, 12), (10.0, 9.9)], closed: true),
+                line([(18.4, 3.0), (19.1, 4.3), (20.4, 5.0), (19.1, 5.7),
+                      (18.4, 7.0), (17.7, 5.7), (16.4, 5.0), (17.7, 4.3)], closed: true)
+            ]
+
+        case .account:
+            return [
+                line([(12, 2.8), (19.8, 5.8), (19.8, 12.2), (12, 21.2), (4.2, 12.2), (4.2, 5.8)], closed: true),
+                line([(8.8, 11.8), (11.2, 14.4), (15.6, 9.2)])
+            ]
+
+        case .editProfile:
+            return [
+                line([(4.4, 16.0), (6.0, 10.6), (14.2, 2.6), (18.0, 6.4), (9.8, 14.4)], closed: true),
+                line([(13.4, 3.6), (17.2, 7.4)]),
+                line([(4.4, 20.8), (19.6, 20.8)])
+            ]
         }
     }
 
@@ -157,6 +342,8 @@ enum Glyph {
             return [circle(21.4, 16.4, 1.0)]
         case .tool:
             return [circle(15.4, 8.6, 1.7), circle(8.6, 15.8, 1.7)]
+        case .audio:
+            return [circle(9.2, 17.6, 2.1), circle(14.0, 12.8, 1.9)]
         case .logo:
             return []
         default:
@@ -166,6 +353,14 @@ enum Glyph {
 }
 
 // MARK: - 画的工具
+
+/// 云盘文件图标共用的那张折角纸（Word/PDF/Excel/PPT/代码/文本/压缩包都长在它上面）
+private var sheetPaper: [Path] {
+    [
+        line([(6.2, 2.6), (14.4, 2.6), (18.8, 7.0), (18.8, 21.4), (6.2, 21.4)], closed: true),
+        line([(14.4, 2.6), (14.4, 7.0), (18.8, 7.0)])
+    ]
+}
 
 private func line(_ pts: [(CGFloat, CGFloat)], closed: Bool = false) -> Path {
     var p = Path()
@@ -231,5 +426,26 @@ struct LogoMark: View {
         }
         .frame(width: size, height: size)
         .shadow(color: Theme.primary.opacity(0.26), radius: 10, x: 0, y: 5)
+    }
+}
+
+/// 底栏这类只能收 Image 的地方：把手画的 glyph 渲成模板图，选中色自动跟随
+extension Glyph {
+    func uiImage(_ size: CGFloat = 26, lineWidth: CGFloat = 1.7) -> UIImage {
+        let fmt = UIGraphicsImageRendererFormat.default()
+        fmt.opaque = false
+        let r = UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: fmt)
+        let img = r.image { ctx in
+            let cg = ctx.cgContext
+            cg.scaleBy(x: size / 24, y: size / 24)
+            cg.setStrokeColor(UIColor.black.cgColor)
+            cg.setFillColor(UIColor.black.cgColor)
+            cg.setLineWidth(lineWidth)
+            cg.setLineCap(.round)
+            cg.setLineJoin(.round)
+            for p in strokes { cg.addPath(p.cgPath); cg.strokePath() }
+            for p in fills { cg.addPath(p.cgPath); cg.fillPath() }
+        }
+        return img.withRenderingMode(.alwaysTemplate)
     }
 }

@@ -32,12 +32,12 @@ struct LoginView: View {
                             .autocorrectionDisabled()
                             .textContentType(.username)
                             .padding(12)
-                            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                         SecureField("密码", text: $password)
                             .textContentType(.password)
                             .padding(12)
-                            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
 
                     if !errorText.isEmpty {
@@ -67,7 +67,7 @@ struct LoginView: View {
                             .autocorrectionDisabled()
                             .keyboardType(.URL)
                             .padding(12)
-                            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .onSubmit { app.serverAddress = server }
                         Button("保存地址") { app.serverAddress = server }
                             .font(.footnote)

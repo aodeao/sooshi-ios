@@ -148,20 +148,21 @@ struct MeView: View {
     private var studyCard: some View {
         GlassCard {
             VStack(spacing: 0) {
-                dataRow(icon: "🔥", title: "连续学习", value: "\(app.stats.streak) 天", tint: Theme.primary)
+                dataRow(glyph: .streak, title: "连续学习", value: "\(app.stats.streak) 天", tint: Theme.primary)
                 Divider().background(Theme.line).padding(.vertical, 2)
-                dataRow(icon: "📅", title: "累计学习天数", value: "\(app.stats.activeDays) 天", tint: Theme.primary)
+                dataRow(glyph: .days, title: "累计学习天数", value: "\(app.stats.activeDays) 天", tint: Theme.primary)
                 Divider().background(Theme.line).padding(.vertical, 2)
-                dataRow(icon: "🔁", title: "错题总数", value: "\(app.stats.wrong) 题", tint: Theme.danger)
+                dataRow(glyph: .wrongCount, title: "错题总数", value: "\(app.stats.wrong) 题", tint: Theme.danger)
                 Divider().background(Theme.line).padding(.vertical, 2)
-                dataRow(icon: "🧠", title: "今日待复习", value: "\(app.stats.due) 题", tint: Color(hex: 0xD97706))
+                dataRow(glyph: .dueReview, title: "今日待复习", value: "\(app.stats.due) 题", tint: Color(hex: 0xD97706))
             }
         }
     }
 
-    private func dataRow(icon: String, title: String, value: String, tint: Color) -> some View {
+    private func dataRow(glyph: Glyph, title: String, value: String, tint: Color) -> some View {
         HStack(spacing: 10) {
-            Text(icon).font(.system(size: 15))
+            LineIcon(glyph: glyph, size: 18, tint: tint, lineWidth: 1.7)
+                .frame(width: 22, height: 18, alignment: .leading)
             Text(title)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Theme.text)

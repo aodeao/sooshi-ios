@@ -8,15 +8,15 @@ struct HomeView: View {
     var body: some View {
         TabView {
             HomeDashboardView()
-                .tabItem { Label { Text("首页") } icon: { Image("tab_home").renderingMode(.template) } }
+                .tabItem { Label { Text("首页") } icon: { Image(uiImage: Glyph.home.uiImage(26)).renderingMode(.template) } }
             BankView()
-                .tabItem { Label { Text("题库") } icon: { Image("tab_bank").renderingMode(.template) } }
+                .tabItem { Label { Text("题库") } icon: { Image(uiImage: Glyph.books.uiImage(26)).renderingMode(.template) } }
             DriveView()
-                .tabItem { Label { Text("云盘") } icon: { Image("tab_cloud").renderingMode(.template) } }
+                .tabItem { Label { Text("云盘") } icon: { Image(uiImage: Glyph.cloud.uiImage(26)).renderingMode(.template) } }
             ToolsListView()
-                .tabItem { Label { Text("小工具") } icon: { Image("tab_tool").renderingMode(.template) } }
+                .tabItem { Label { Text("小工具") } icon: { Image(uiImage: Glyph.tool.uiImage(26)).renderingMode(.template) } }
             MeView()
-                .tabItem { Label { Text("我的") } icon: { Image("tab_person").renderingMode(.template) } }
+                .tabItem { Label { Text("我的") } icon: { Image(uiImage: Glyph.user.uiImage(26)).renderingMode(.template) } }
         }
         .tint(Theme.primary)
     }

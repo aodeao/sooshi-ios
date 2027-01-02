@@ -36,21 +36,21 @@ struct SettingsView: View {
         GlassCard {
             VStack(spacing: 10) {
                 NavigationLink { AiSettingsView() } label: {
-                    row(icon: "🤖", title: "AI 判题与解析", trailing: "›")
+                    row(glyph: .aiJudge, title: "AI 判题与解析", trailing: "›")
                 }
                 .buttonStyle(.plain)
 
                 Divider().background(Theme.line)
 
                 NavigationLink { SecurityView() } label: {
-                    row(icon: "🔒", title: "账户设置", trailing: "›")
+                    row(glyph: .account, title: "账户设置", trailing: "›")
                 }
                 .buttonStyle(.plain)
 
                 Divider().background(Theme.line)
 
                 NavigationLink { EditProfileView() } label: {
-                    row(icon: "🙋", title: "编辑资料 · 头像 · 邮箱", trailing: "›")
+                    row(glyph: .editProfile, title: "编辑资料 · 头像 · 邮箱", trailing: "›")
                 }
                 .buttonStyle(.plain)
 
@@ -64,9 +64,10 @@ struct SettingsView: View {
         }
     }
 
-    private func row(icon: String, title: String, trailing: String) -> some View {
+    private func row(glyph: Glyph, title: String, trailing: String) -> some View {
         HStack(spacing: 10) {
-            Text(icon).font(.system(size: 15))
+            LineIcon(glyph: glyph, size: 18, tint: Theme.primaryDark, lineWidth: 1.7)
+                .frame(width: 22, height: 18, alignment: .leading)
             Text(title)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.text)

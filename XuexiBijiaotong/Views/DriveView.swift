@@ -129,7 +129,7 @@ struct DriveView: View {
                 GlassCard(padding: 14) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(alignment: .top, spacing: 10) {
-                            Text(icon(for: file.ext)).font(.system(size: 18))
+                            LineIcon(glyph: icon(for: file.ext), size: 19, tint: Theme.primaryDark, lineWidth: 1.6)
                                 .frame(width: 36, height: 36)
                                 .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             VStack(alignment: .leading, spacing: 4) {
@@ -242,17 +242,19 @@ struct DriveView: View {
 
     // MARK: - 小工具函数
 
-    private func icon(for ext: String) -> String {
+    private func icon(for ext: String) -> Glyph {
         switch ext.lowercased() {
-        case ".pdf": return "📕"
-        case ".doc", ".docx": return "📄"
-        case ".ppt", ".pptx": return "📊"
-        case ".xls", ".xlsx": return "📈"
-        case ".png", ".jpg", ".jpeg", ".gif", ".webp": return "🖼️"
-        case ".mp4", ".mov": return "🎬"
-        case ".mp3", ".m4a", ".wav": return "🎵"
-        case ".zip", ".7z", ".rar": return "🗜️"
-        default: return "📎"
+        case ".pdf": return .pdf
+        case ".doc", ".docx": return .doc
+        case ".ppt", ".pptx", ".key": return .slide
+        case ".xls", ".xlsx", ".csv": return .sheet
+        case ".json", ".html", ".htm", ".xml", ".js", ".css": return .code
+        case ".txt", ".md": return .text
+        case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg": return .image
+        case ".mp4", ".mov", ".mkv": return .video
+        case ".mp3", ".m4a", ".wav", ".flac": return .audio
+        case ".zip", ".7z", ".rar", ".tar", ".gz": return .zip
+        default: return .file
         }
     }
 
