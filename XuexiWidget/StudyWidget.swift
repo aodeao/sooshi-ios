@@ -31,8 +31,10 @@ struct StudyLiveWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    LogoBadge(size: 24)
-                        .padding(.leading, 2)
+                    /* logo 贴左上角 */
+                    LogoBadge(size: 26)
+                        .padding(.leading, 4)
+                        .padding(.bottom, 10)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 1) {
