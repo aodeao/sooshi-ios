@@ -44,6 +44,10 @@
 	<array>
 		<string>com.aoder.xuexi.sync</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>口语练习要用麦克风录下你的朗读，用来对照自己读得准不准。</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>口语练习要把你读的英语转成文字，算出和目标句子像不像。</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>

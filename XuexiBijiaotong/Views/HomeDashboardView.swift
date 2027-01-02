@@ -110,11 +110,7 @@ struct HomeDashboardView: View {
             }
             .buttonStyle(.plain)
 
-            Button {
-                if let url = URL(string: app.serverAddress + "/tools/oral-practice.html") {
-                    openURL(url)
-                }
-            } label: {
+            NavigationLink { OralPracticeView() } label: {
                 EntryTile(glyph: .oral, text: "口语练习", color: Color(hex: 0xFFE4E6), tint: Color(hex: 0xBE123C))
             }
             .buttonStyle(.plain)

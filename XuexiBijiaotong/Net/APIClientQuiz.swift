@@ -109,6 +109,15 @@ extension APIClient {
 
     /// 问问 AI：服务端按多轮对话收 messages（最后一条必须是 user），
     /// history 是这道题之前的问答，userAnswer 是学生这次的作答，一起当上下文。
+    /// 口语陪练：不绑题目，给一句要练的话；heard 传机器听写的结果就变成「挑我哪儿读错了」
+    func aiCoach(text: String, heard: String = "") async throws -> String {
+        let (data, _) = try await perform("/api/ai/coach", method: "POST",
+                                         body: ["text": text, "heard": heard])
+        let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        if let err = obj["error"] as? String, !err.isEmpty { throw APIError.http(400, err) }
+        return (obj["text"] as? String) ?? ""
+    }
+
     func aiAsk(questionId: Int,
                question: String,
                history: [[String: String]] = [],
