@@ -526,22 +526,14 @@ struct PracticeRunView: View {
 
                 if let result = checked[item.id] {
                     FeedbackBlock(result: result, aiExplain: explainText[item.id] ?? item.aiExplain)
-                    aiExplainButton(item)
-                }
-
-                if checked[item.id] != nil && item.type == "fill" {
-                    Button { Task { await regrade(item) } } label: {
-                        HStack(spacing: 5) {
-                            Text("🤖 AI 判题").font(.system(size: 12, weight: .semibold))
-                            Text("按得分点再判一次").font(.system(size: 11)).foregroundStyle(Theme.muted)
-                            Spacer()
+                    /* 解析和复判并排，两个胶囊同一尺寸 */
+                    HStack(spacing: 8) {
+                        aiExplainButton(item)
+                        if item.type == "fill" && !result.ai && !result.blanks.isEmpty {
+                            aiRegradeButton(item)
                         }
-                        .foregroundStyle(Theme.primary)
-                        .padding(.horizontal, 12).padding(.vertical, 9)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.primarySoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        Spacer(minLength: 0)
                     }
-                    .buttonStyle(.plain)
                 }
 
                 if checked[item.id] != nil && !isExam {
@@ -618,6 +610,29 @@ struct PracticeRunView: View {
         }
         .buttonStyle(.plain)
         .disabled(explainBusy)
+    }
+
+    /// 这一题如果是系统按字面核对判的，给一个 AI 按得分点复判的入口；
+    /// 本来就是 AI 判的就不显示，省得重复
+    private func aiRegradeButton(_ item: AttemptItem) -> some View {
+        Button {
+            Task { await regrade(item) }
+        } label: {
+            HStack(spacing: 6) {
+                if busy {
+                    ProgressView().scaleEffect(0.7)
+                } else {
+                    Image(systemName: "wand.and.stars").font(.system(size: 12, weight: .semibold))
+                }
+                Text("AI 复判")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(Theme.primaryDark)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Theme.primarySoft, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
     }
 
     private func loadExplain(_ item: AttemptItem) async {
