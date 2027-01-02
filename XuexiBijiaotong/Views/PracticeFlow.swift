@@ -4,6 +4,14 @@ import SwiftUI
    先按科目挑（含「全部题库混合练」）→ 出题设置 → 做题（顶部返回+题数+进度条，
    中间题目，下面问问 AI，最下面答题卡）→ 结果页。 */
 
+/* 问问 AI 对话区的高度：内容小就跟内容一样高，超过上限就滚动 */
+private struct AskLogHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 // MARK: - 选科目
 
 struct PracticePickView: View {
@@ -321,6 +329,7 @@ struct PracticeRunView: View {
     @State private var aiQuestion = ""
     @State private var aiLogs: [Int: [(String, String)]] = [:]
     @State private var aiBusy = false
+    @State private var aiLogHeight: CGFloat = 0
 
     private var items: [AttemptItem] { bundle.items }
     private var current: AttemptItem? { idx < items.count ? items[idx] : nil }
@@ -696,15 +705,28 @@ struct PracticeRunView: View {
             .buttonStyle(.plain)
 
             if aiOpen {
-                ForEach(Array((aiLogs[item.id] ?? []).enumerated()), id: \.offset) { _, pair in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(pair.0).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted)
-                        Text(pair.1).font(.system(size: 13)).foregroundStyle(Theme.text)
-                            .fixedSize(horizontal: false, vertical: true)
+                let log = aiLogs[item.id] ?? []
+                if !log.isEmpty {
+                    /* 回答可能很长：对话区限高、可上下滑动，别把输入框顶到键盘底下 */
+                    ScrollView(.vertical, showsIndicators: true) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(Array(log.enumerated()), id: \.offset) { _, pair in
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(pair.0).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted)
+                                    Text(pair.1).font(.system(size: 13)).foregroundStyle(Theme.text)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .padding(10)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            }
+                        }
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: AskLogHeightKey.self, value: g.size.height)
+                        })
                     }
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(height: min(max(aiLogHeight, 40), 260))
+                    .onPreferenceChange(AskLogHeightKey.self) { aiLogHeight = $0 }
                 }
 
                 HStack(spacing: 8) {
