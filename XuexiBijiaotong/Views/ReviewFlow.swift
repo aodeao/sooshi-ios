@@ -270,6 +270,10 @@ struct ReviewRunView: View {
     @State private var plainAnswer: [Int: String] = [:]
     @State private var judgeResult: [Int: CheckResult] = [:]
     @State private var judging = false
+    @State private var qaLogs: [Int: [(String, String)]] = [:]
+    @State private var qaQuestion = ""
+    @State private var qaBusy = false
+    @State private var qaLogHeight: CGFloat = 0
 
     private var current: ReviewItem? { idx < items.count ? items[idx] : nil }
 
@@ -319,6 +323,7 @@ struct ReviewRunView: View {
             }
         }
         .onChange(of: idx) { value in
+            qaQuestion = ""
             if #available(iOS 16.2, *) {
                 StudyLive.update(done: value, total: items.count)
             }
@@ -345,7 +350,20 @@ struct ReviewRunView: View {
         QuizTopBar(title: "\(idx + 1) / \(items.count)",
                    progress: Double(idx),
                    total: Double(items.count),
-                   langTag: item.lang ? "🌐 语言题" : nil) {
+                   langTag: item.lang ? "🌐 语言题" : nil,
+                   trailing: AnyView(
+                    Button { showCard = true } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "square.grid.3x3.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text("答题卡").font(.system(size: 12, weight: .semibold))
+                        }
+                        .foregroundStyle(Theme.primary)
+                        .padding(.horizontal, 11).padding(.vertical, 6)
+                        .background(Theme.primarySoft, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                   )) {
             dismiss()
         }
     }
@@ -565,65 +583,9 @@ struct ReviewRunView: View {
                     .background(Theme.accentSoft.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
 
-                if revealed.contains(item.id) {
-                    Button {
-                        Task { await loadExplain(item) }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if explainBusy {
-                                ProgressView().scaleEffect(0.7)
-                            } else {
-                                Image(systemName: "sparkles").font(.system(size: 12, weight: .semibold))
-                            }
-                            Text((explainText[item.id] ?? "").isEmpty ? "AI 解析" : "重新生成解析")
-                                .font(.system(size: 13, weight: .semibold))
-                        }
-                        .foregroundStyle(Theme.primaryDark)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(Theme.primarySoft, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(explainBusy)
-                }
-
-                if revealed.contains(item.id) && item.type == "fill" {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("AI 判错")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Theme.muted)
-                        Text("写一下你当时怎么答的，让 AI 看算不算对")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Theme.muted)
-                        TextField("写下你的答案", text: Binding(
-                            get: { plainAnswer[item.id] ?? "" },
-                            set: { plainAnswer[item.id] = $0 }
-                        ), axis: .vertical)
-                        .font(.system(size: 14))
-                        .lineLimit(1...5)
-                        .padding(10)
-                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-                        Button { Task { await judge(item) } } label: {
-                            if judging {
-                                ProgressView().frame(width: 90)
-                            } else {
-                                Text("AI 判错")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 14).padding(.vertical, 8)
-                                    .background(Theme.accent, in: Capsule())
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(judging)
-
-                        if let r = judgeResult[item.id] {
-                            FeedbackBlock(result: r)
-                        }
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.surface2.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                /* AI 判错的结果贴在答案下面（和网页 #cJudge 一个位置） */
+                if let r = judgeResult[item.id] {
+                    FeedbackBlock(result: r)
                 }
             }
         }
@@ -631,40 +593,42 @@ struct ReviewRunView: View {
 
     private func bottomBar(_ item: ReviewItem) -> some View {
         VStack(spacing: 8) {
-            /* 普通背不给三档自评，只有艾宾浩斯要 */
-            if revealed.contains(item.id) && config.mode == "ebb" {
-                HStack(spacing: 8) {
-                    gradeButton("不会", tint: Theme.danger, value: 0, item: item)
-                    gradeButton("模糊", tint: Color(hex: 0xD97706), value: 1, item: item)
-                    gradeButton("会了", tint: Theme.accent, value: 2, item: item)
-                }
-            }
-
-            HStack(spacing: 10) {
-                Button { showCard = true } label: {
-                    barLabel("答题卡", icon: "square.grid.3x3.fill")
-                }
-                .buttonStyle(.plain)
-
+            if !revealed.contains(item.id) {
+                /* 没翻面：只有一个大按钮，和网页 review.html 一致 */
                 Button { reveal(item) } label: {
-                    barLabel(revealed.contains(item.id) ? "已看答案" : "完成", icon: "checkmark")
-                }
-                .buttonStyle(.plain)
-                .disabled(revealed.contains(item.id))
-
-                Button {
-                    if idx + 1 < items.count { next() } else { idx = items.count }
-                } label: {
-                    Text(idx + 1 < items.count ? "下一题" : "提交")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Theme.primary)
+                    Text("显示答案（空格 / 回车）")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 48)
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(Theme.primary.opacity(0.28), lineWidth: 1))
+                        .frame(height: 50)
+                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(.plain)
+            } else {
+                askAISection(item)
+
+                /* 普通背不给三档自评，只有艾宾浩斯要 */
+                if config.mode == "ebb" {
+                    HStack(spacing: 8) {
+                        gradeButton("不会", tint: Theme.danger, value: 0, item: item)
+                        gradeButton("模糊", tint: Color(hex: 0xD97706), value: 1, item: item)
+                        gradeButton("会了", tint: Theme.accent, value: 2, item: item)
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    aiExplainButton(item)
+                    if item.type == "fill" { aiJudgeButton(item) }
+                    Button { next() } label: {
+                        Text(idx + 1 < items.count ? "下一题" : "完成")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                            .background(Theme.primary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
         .padding(.horizontal, 16)
@@ -673,16 +637,95 @@ struct ReviewRunView: View {
         .background(.ultraThinMaterial)
     }
 
-    private func barLabel(_ title: String, icon: String) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon).font(.system(size: 12, weight: .semibold))
-            Text(title).font(.system(size: 14, weight: .semibold))
+    /* 问问 AI：输入框一行，对话在下面滚，最多占一小块 */
+    private func askAISection(_ item: ReviewItem) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                TextField("问问 AI：这题什么意思？", text: $qaQuestion)
+                    .font(.system(size: 13))
+                    .textFieldStyle(.plain)
+                    .padding(.horizontal, 12).padding(.vertical, 10)
+                    .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .submitLabel(.send)
+                    .onSubmit { Task { await askAI(item) } }
+
+                Button { Task { await askAI(item) } } label: {
+                    if qaBusy {
+                        ProgressView().scaleEffect(0.7).frame(width: 56, height: 40)
+                    } else {
+                        Text("发送")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 56, height: 40)
+                            .background(Theme.primary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(qaBusy)
+            }
+
+            let log = qaLogs[item.id] ?? []
+            if !log.isEmpty {
+                ScrollView(.vertical, showsIndicators: true) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(Array(log.enumerated()), id: \.offset) { _, pair in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(pair.0).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted)
+                                Text(pair.1).font(.system(size: 13)).foregroundStyle(Theme.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                    }
+                    .background(GeometryReader { g in
+                        Color.clear.preference(key: ReviewQaHeightKey.self, value: g.size.height)
+                    })
+                }
+                .frame(height: min(max(qaLogHeight, 40), 240))
+                .onPreferenceChange(ReviewQaHeightKey.self) { qaLogHeight = $0 }
+            }
         }
-        .foregroundStyle(Theme.primary)
-        .frame(width: 104, height: 48)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .strokeBorder(Theme.primary.opacity(0.28), lineWidth: 1))
+    }
+
+    private func aiExplainButton(_ item: ReviewItem) -> some View {
+        Button { Task { await loadExplain(item) } } label: {
+            HStack(spacing: 5) {
+                if explainBusy {
+                    ProgressView().scaleEffect(0.7)
+                } else {
+                    Image(systemName: "sparkles").font(.system(size: 11, weight: .semibold))
+                }
+                Text((explainText[item.id] ?? "").isEmpty ? "AI 解析" : "查看解析")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(Theme.primaryDark)
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .background(Theme.primarySoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(explainBusy)
+    }
+
+    private func aiJudgeButton(_ item: ReviewItem) -> some View {
+        Button { Task { await judge(item) } } label: {
+            HStack(spacing: 5) {
+                if judging {
+                    ProgressView().scaleEffect(0.7)
+                } else {
+                    Image(systemName: "checkmark.seal").font(.system(size: 11, weight: .semibold))
+                }
+                Text("AI 判错").font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(Theme.accent)
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .background(Theme.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(judging)
     }
 
     private func reveal(_ item: ReviewItem) {
@@ -704,11 +747,52 @@ struct ReviewRunView: View {
         }
     }
 
+    /// 翻面前写的作答：填空按空位拼，选择题按选项拼
+    private func myAnswerText(_ item: ReviewItem) -> String {
+        if item.type == "fill" {
+            if let blanks = reviewCloze[item.id], !blanks.isEmpty {
+                let joined = blanks.joined(separator: " | ").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !joined.isEmpty { return joined }
+            }
+            return (reviewAnswers[item.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let picks = reviewPicks[item.id] ?? []
+        if !picks.isEmpty { return picks.sorted().joined(separator: "") }
+        return (reviewAnswers[item.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func askAI(_ item: ReviewItem) async {
+        let q = qaQuestion.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty, !qaBusy else { return }
+        let qid = item.id
+        var history: [[String: String]] = []
+        for (pq, pa) in (qaLogs[qid] ?? []) {
+            history.append(["role": "user", "content": pq])
+            history.append(["role": "assistant", "content": pa])
+        }
+        qaBusy = true
+        qaQuestion = ""
+        defer { qaBusy = false }
+        do {
+            let text = try await app.api.aiAsk(questionId: qid, question: q,
+                                               history: history, userAnswer: myAnswerText(item))
+            var arr = qaLogs[qid] ?? []
+            arr.append((q, text.isEmpty ? "AI 这次没回话，再问一次试试" : text))
+            qaLogs[qid] = arr
+        } catch {
+            var arr = qaLogs[qid] ?? []
+            arr.append((q, error.localizedDescription))
+            qaLogs[qid] = arr
+        }
+    }
+
     private func judge(_ item: ReviewItem) async {
-        let typed = (reviewAnswers[item.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let manual = (plainAnswer[item.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let text = typed.isEmpty ? manual : typed
-        guard !text.isEmpty, !judging else { return }
+        let text = myAnswerText(item)
+        guard !judging else { return }
+        guard !text.isEmpty else {
+            errorText = "这题你还没写答案，先写上再让 AI 判"
+            return
+        }
         judging = true
         defer { judging = false }
         do {

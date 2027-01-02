@@ -39,6 +39,7 @@ struct QuizTopBar: View {
     var progress: Double
     var total: Double
     var langTag: String? = nil
+    var trailing: AnyView? = nil
     var onBack: () -> Void
 
     var body: some View {
@@ -55,6 +56,10 @@ struct QuizTopBar: View {
                 }
 
                 Spacer()
+
+                if let trailing {
+                    trailing
+                }
             }
 
             ProgressView(value: max(0, min(progress, total)), total: max(total, 1))

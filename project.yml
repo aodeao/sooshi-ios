@@ -26,7 +26,7 @@ targets:
         INFOPLIST_FILE: XuexiBijiaotong/Resources/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "1.7.23"
-        CURRENT_PROJECT_VERSION: "40"
+        CURRENT_PROJECT_VERSION: "41"
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ""
         TARGETED_DEVICE_FAMILY: "1"
@@ -51,7 +51,7 @@ targets:
         INFOPLIST_FILE: XuexiWidget/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "1.7.23"
-        CURRENT_PROJECT_VERSION: "40"
+        CURRENT_PROJECT_VERSION: "41"
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ""
         TARGETED_DEVICE_FAMILY: "1"
