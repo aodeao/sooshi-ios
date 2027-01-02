@@ -404,7 +404,7 @@ struct PracticeRunView: View {
 
     private func topBar(_ item: AttemptItem) -> some View {
         QuizTopBar(title: "\(idx + 1) / \(items.count)",
-                   progress: Double(idx + (checked[item.id] != nil ? 1 : 0)),
+                   progress: Double(checked.count),
                    total: Double(items.count),
                    langTag: items.contains(where: { $0.lang }) ? "🌐 语言题" : nil) {
             if answeredCount > 0 && report.detail.isEmpty {
@@ -529,8 +529,13 @@ struct PracticeRunView: View {
                     /* 解析和复判并排，两个胶囊同一尺寸 */
                     HStack(spacing: 8) {
                         aiExplainButton(item)
-                        if item.type == "fill" && !result.ai && !result.blanks.isEmpty {
-                            aiRegradeButton(item)
+                        if item.type == "fill" {
+                            /* AI 判过的给「得分点」按字面重判；系统判的给「AI 复判」 */
+                            if result.ai {
+                                pointRegradeButton(item)
+                            } else {
+                                aiRegradeButton(item)
+                            }
                         }
                         Spacer(minLength: 0)
                     }
@@ -625,6 +630,28 @@ struct PracticeRunView: View {
                     Image(systemName: "wand.and.stars").font(.system(size: 12, weight: .semibold))
                 }
                 Text("AI 复判")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(Theme.primaryDark)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Theme.primarySoft, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
+    }
+
+    /// 这一题是 AI 判的：给一个按得分点（直接核对字面、不走 AI）再判一次的入口
+    private func pointRegradeButton(_ item: AttemptItem) -> some View {
+        Button {
+            Task { await regradeByPoints(item) }
+        } label: {
+            HStack(spacing: 6) {
+                if busy {
+                    ProgressView().scaleEffect(0.7)
+                } else {
+                    Image(systemName: "checklist").font(.system(size: 12, weight: .semibold))
+                }
+                Text("得分点")
                     .font(.system(size: 13, weight: .semibold))
             }
             .foregroundStyle(Theme.primaryDark)
@@ -841,6 +868,20 @@ struct PracticeRunView: View {
             checked[item.id] = try await app.api.aiGrade(attemptId: bundle.attemptId,
                                                          questionId: item.id,
                                                          answer: answerFor(item))
+        } catch {
+            errorText = error.localizedDescription
+        }
+    }
+
+    /// 按得分点重判：走系统字面对比，不调 AI
+    private func regradeByPoints(_ item: AttemptItem) async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            checked[item.id] = try await app.api.checkAttempt(attemptId: bundle.attemptId,
+                                                             questionId: item.id,
+                                                             answer: answerFor(item))
         } catch {
             errorText = error.localizedDescription
         }
