@@ -39,6 +39,7 @@ struct OralPracticeView: View {
     @State private var todayCount = 0
     @State private var allCount = 0
     @State private var best = 0
+    @State private var liveDone = 0
 
     @State private var sayer = AVSpeechSynthesizer()
     @State private var player: AVAudioPlayer?
@@ -71,8 +72,15 @@ struct OralPracticeView: View {
         .onAppear {
             loadStats()
             SFSpeechRecognizer.requestAuthorization { _ in }
+            liveDone = 0
+            if #available(iOS 16.2, *) {
+                StudyLive.start(kind: "oral", title: "口语练习", icon: "oral", total: items.count)
+            }
         }
-        .onDisappear { stopEverything() }
+        .onDisappear {
+            stopEverything()
+            if #available(iOS 16.2, *) { StudyLive.end(kind: "oral") }
+        }
     }
 
     // MARK: - 顶部
@@ -464,6 +472,8 @@ struct OralPracticeView: View {
         d.set(d.integer(forKey: "oral.all") + 1, forKey: "oral.all")
         if let score, score > d.integer(forKey: "oral.best") { d.set(score, forKey: "oral.best") }
         todayCount = t
+        liveDone += 1
+        if #available(iOS 16.2, *) { StudyLive.update(done: liveDone, total: items.count) }
         allCount = d.integer(forKey: "oral.all")
         best = d.integer(forKey: "oral.best")
         advance()
