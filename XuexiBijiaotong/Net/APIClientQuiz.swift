@@ -107,9 +107,17 @@ extension APIClient {
 
     // MARK: - 问问 AI
 
-    func aiAsk(questionId: Int, question: String) async throws -> String {
-        let (data, _) = try await perform("/api/ai/ask", method: "POST",
-                                          body: ["questionId": questionId, "question": question])
+    /// 问问 AI：服务端按多轮对话收 messages（最后一条必须是 user），
+    /// history 是这道题之前的问答，userAnswer 是学生这次的作答，一起当上下文。
+    func aiAsk(questionId: Int,
+               question: String,
+               history: [[String: String]] = [],
+               userAnswer: String = "") async throws -> String {
+        var msgs = history
+        msgs.append(["role": "user", "content": question])
+        var body: [String: Any] = ["questionId": questionId, "messages": msgs, "question": question]
+        if !userAnswer.isEmpty { body["userAnswer"] = userAnswer }
+        let (data, _) = try await perform("/api/ai/ask", method: "POST", body: body)
         guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return "" }
         return (obj["answer"] as? String) ?? (obj["text"] as? String) ?? ""
     }

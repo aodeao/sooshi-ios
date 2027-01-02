@@ -319,7 +319,7 @@ struct PracticeRunView: View {
     @State private var translationOpen: Set<Int> = []
     @State private var aiOpen = false
     @State private var aiQuestion = ""
-    @State private var aiLog: [(String, String)] = []
+    @State private var aiLogs: [Int: [(String, String)]] = [:]
     @State private var aiBusy = false
 
     private var items: [AttemptItem] { bundle.items }
@@ -627,7 +627,8 @@ struct PracticeRunView: View {
         do {
             let text = try await app.api.aiAsk(
                 questionId: item.id,
-                question: "这题的正确答案是「\(checked[item.id]?.answer ?? "" )」。请按得分点讲这道题的解析：为什么这个答案是对的，易错点在哪，用三到五句话说清楚。")
+                question: "这题的正确答案是「\(checked[item.id]?.answer ?? "" )」。请按得分点讲这道题的解析：为什么这个答案是对的，易错点在哪，用三到五句话说清楚。",
+                userAnswer: answerFor(item))
             explainText[item.id] = text.isEmpty ? "AI 这次没写出来，再点一次试试" : text
         } catch {
             explainText[item.id] = "AI 解析失败：\(error.localizedDescription)"
@@ -653,7 +654,7 @@ struct PracticeRunView: View {
             .buttonStyle(.plain)
 
             if aiOpen {
-                ForEach(Array(aiLog.enumerated()), id: \.offset) { _, pair in
+                ForEach(Array((aiLogs[item.id] ?? []).enumerated()), id: \.offset) { _, pair in
                     VStack(alignment: .leading, spacing: 3) {
                         Text(pair.0).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted)
                         Text(pair.1).font(.system(size: 13)).foregroundStyle(Theme.text)
@@ -837,6 +838,7 @@ struct PracticeRunView: View {
         for item in items { payload[item.id] = answerFor(item) }
         do {
             report = try await app.api.submitAttempt(attemptId: bundle.attemptId, answers: payload)
+            aiLogs.removeAll()
             showResult = true
         } catch {
             errorText = error.localizedDescription
@@ -883,21 +885,34 @@ struct PracticeRunView: View {
     }
 
     private func askAI(_ item: AttemptItem) async {
-        let q = aiQuestion.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return }
+        let q = aiQuestion.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty, !aiBusy else { return }
+        let qid = item.id
+        /* 这道题之前的问答当作上下文发给服务端 */
+        var history: [[String: String]] = []
+        for (prevQ, prevA) in (aiLogs[qid] ?? []) {
+            history.append(["role": "user", "content": prevQ])
+            history.append(["role": "assistant", "content": prevA])
+        }
+        let mine = answerFor(item)
         aiBusy = true
         aiQuestion = ""
         defer { aiBusy = false }
         do {
-            let text = try await app.api.aiAsk(questionId: item.id, question: q)
-            aiLog.append((q, text.isEmpty ? "AI 没有返回内容" : text))
+            let text = try await app.api.aiAsk(questionId: qid, question: q,
+                                               history: history, userAnswer: mine)
+            var arr = aiLogs[qid] ?? []
+            arr.append((q, text.isEmpty ? "AI 这次没回话，再问一次试试" : text))
+            aiLogs[qid] = arr
         } catch {
-            aiLog.append((q, error.localizedDescription))
+            var arr = aiLogs[qid] ?? []
+            arr.append((q, error.localizedDescription))
+            aiLogs[qid] = arr
         }
     }
 
+    /// 切题只收面板，这道题的对话先留着；本轮练习结束才清
     private func resetAI() {
-        aiLog = []
         aiOpen = false
         aiQuestion = ""
     }
