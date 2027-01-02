@@ -87,7 +87,7 @@ struct EditProfileView: View {
                         Image(uiImage: avatarPreview)
                             .resizable()
                             .scaledToFill()
-                            .frame(width: 56, height: 56)
+                            .frame(width: 60, height: 60)
                             .clipShape(Circle())
                     } else if let session = app.session, !session.avatar.isEmpty,
                               let url = URL(string: app.serverAddress + session.avatar) {
@@ -96,14 +96,14 @@ struct EditProfileView: View {
                         } placeholder: {
                             letterAvatar
                         }
-                        .frame(width: 56, height: 56)
+                        .frame(width: 60, height: 60)
                         .clipShape(Circle())
                     } else {
                         letterAvatar
                     }
                 }
-                .frame(width: 68, height: 68)
-                .modifier(GlassCircleSurface())
+                .frame(width: 60, height: 60)
+                .shadow(color: .black.opacity(0.08), radius: 9, x: 0, y: 3)
 
                 VStack(alignment: .leading, spacing: 8) {
                     PhotosPicker(selection: $pickerItem, matching: .images) {
@@ -131,7 +131,7 @@ struct EditProfileView: View {
         Text(String((app.session?.displayName ?? "?").prefix(1)).uppercased())
             .font(.system(size: 22, weight: .bold))
             .foregroundStyle(.white)
-            .frame(width: 56, height: 56)
+            .frame(width: 60, height: 60)
             .background(Theme.grad, in: Circle())
     }
 

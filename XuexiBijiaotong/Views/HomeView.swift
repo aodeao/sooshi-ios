@@ -119,7 +119,7 @@ struct ToolsListView: View {
         if app.tools.isEmpty {
             GlassCard {
                 VStack(spacing: 8) {
-                    Text("🧩").font(.system(size: 34))
+                    LineIcon(glyph: .tool, size: 32, tint: Theme.muted, lineWidth: 1.6)
                     Text(app.syncing ? "正在同步…" : "还没有小工具")
                         .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.muted)
                     Text("网页端上传的 .html 会同步到这里")
@@ -197,8 +197,7 @@ private struct ToolTile: View {
         GlassCard(padding: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Text("🧩")
-                        .font(.system(size: 18))
+                    LineIcon(glyph: .tool, size: 20, tint: Theme.primaryDark, lineWidth: 1.7)
                         .frame(width: 34, height: 34)
                         .background(Theme.primarySoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     if tool.shared {

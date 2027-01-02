@@ -116,7 +116,7 @@ struct DriveView: View {
             if app.driveFiles.isEmpty {
                 GlassCard {
                     VStack(spacing: 8) {
-                        Text("☁️").font(.system(size: 34))
+                        LineIcon(glyph: .cloud, size: 32, tint: Theme.muted, lineWidth: 1.6)
                         Text(app.syncing ? "正在同步…" : "还没有文件，点上面「上传文件」")
                             .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.muted)
                     }

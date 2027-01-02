@@ -129,7 +129,7 @@ struct BankView: View {
             NavigationLink { DeckPickerView(title: "全站共享", sharedOnly: true) } label: {
                 GlassCard(padding: 14) {
                     HStack(spacing: 12) {
-                        Text("🌐").font(.system(size: 18))
+                        LineIcon(glyph: .books, size: 20, tint: Color(hex: 0x4338CA), lineWidth: 1.7)
                             .frame(width: 38, height: 38)
                             .background(Color(hex: 0xEEF0FF), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                         VStack(alignment: .leading, spacing: 3) {
@@ -154,7 +154,7 @@ struct BankView: View {
             if app.subjects.isEmpty {
                 GlassCard {
                     VStack(spacing: 8) {
-                        Text("🗂️").font(.system(size: 32))
+                        LineIcon(glyph: .deck, size: 30, tint: Theme.muted, lineWidth: 1.6)
                         Text("还没有自己的科目")
                             .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.muted)
                         Text("先建一门，比如「管理学」「英语」「高等数学」")
@@ -177,7 +177,7 @@ struct BankView: View {
         let on = selected.contains(subject.id)
         let card = GlassCard(padding: 14) {
             HStack(spacing: 12) {
-                Text("📘").font(.system(size: 18))
+                LineIcon(glyph: .deck, size: 20, tint: Theme.primaryDark, lineWidth: 1.7)
                     .frame(width: 38, height: 38)
                     .background(Theme.primarySoft, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {

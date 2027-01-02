@@ -23,7 +23,7 @@ struct PracticePickView: View {
                 } else if subjects.isEmpty && shared.deckCount == 0 {
                     GlassCard {
                         VStack(spacing: 8) {
-                            Text("🗂️").font(.system(size: 34))
+                            LineIcon(glyph: .deck, size: 32, tint: Theme.muted, lineWidth: 1.6)
                             Text("还没有科目和题目")
                                 .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.muted)
                             Text("先去题库里建一个科目和习题集")

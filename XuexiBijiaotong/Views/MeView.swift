@@ -178,7 +178,7 @@ struct MeView: View {
     private var actionsCard: some View {
         VStack(spacing: 10) {
             Button { Task { await doExport() } } label: {
-                actionRow(icon: "⬇️", title: exporting ? "正在导出…" : "导出题库", trailing: "›")
+                actionRow(glyph: .download, title: exporting ? "正在导出…" : "导出题库", trailing: "›")
             }
             .buttonStyle(.plain)
             .disabled(exporting)
@@ -198,16 +198,16 @@ struct MeView: View {
             }
 
             NavigationLink { SettingsView() } label: {
-                actionRow(icon: "⚙️", title: "设置", trailing: "›")
+                actionRow(glyph: .tool, title: "设置", trailing: "›")
             }
             .buttonStyle(.plain)
         }
     }
 
-    private func actionRow(icon: String, title: String, trailing: String) -> some View {
+    private func actionRow(glyph: Glyph, title: String, trailing: String) -> some View {
         GlassCard(padding: 14) {
             HStack(spacing: 10) {
-                Text(icon).font(.system(size: 15))
+                LineIcon(glyph: glyph, size: 18, tint: Theme.primaryDark, lineWidth: 1.7)
                 Text(title)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.text)
@@ -256,14 +256,11 @@ struct AvatarGlass: View {
     @EnvironmentObject private var app: AppState
 
     var body: some View {
-        ZStack {
-            glassRing
-            avatarContent
-                .frame(width: 64, height: 64)
-                .clipShape(Circle())
-                .overlay(Circle().strokeBorder(.white.opacity(0.45), lineWidth: 1))
-        }
-        .frame(width: 80, height: 80)
+        /* 头像就直接是圆的，不套玻璃环、不描边 */
+        avatarContent
+            .frame(width: 72, height: 72)
+            .clipShape(Circle())
+            .shadow(color: .black.opacity(0.08), radius: 10, x: 0, y: 4)
     }
 
     @ViewBuilder

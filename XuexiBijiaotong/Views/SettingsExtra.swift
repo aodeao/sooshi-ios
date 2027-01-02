@@ -209,7 +209,7 @@ struct SecurityView: View {
             VStack(spacing: 12) {
                 GlassCard {
                     HStack(spacing: 10) {
-                        Text("🔒").font(.system(size: 16))
+                        LineIcon(glyph: .lock, size: 18, tint: Theme.muted, lineWidth: 1.6)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(app.session?.username ?? "")
                                 .font(.system(size: 14, weight: .semibold))

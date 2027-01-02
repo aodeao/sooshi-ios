@@ -17,6 +17,9 @@ enum Glyph {
     case deck          // 题库 / 习题集：竖本书
     case cloud         // 云盘：云
     case tool          // 小工具：两条滑杆
+    case download      // 导出：箭头进托盘
+    case share         // 分享：箭头出托盘
+    case lock          // 安全：锁
 
     // MARK: - 描边
 
@@ -111,6 +114,26 @@ enum Glyph {
             p.addQuadCurve(to: CGPoint(x: 16.2, y: 18.2), control: CGPoint(x: 20.6, y: 15.2))
             p.closeSubpath()
             return [p]
+
+        case .download:
+            return [
+                line([(12, 3.8), (12, 13.4)]),
+                line([(8.4, 9.8), (12, 13.4), (15.6, 9.8)]),
+                line([(4.6, 15.0), (4.6, 19.4), (19.4, 19.4), (19.4, 15.0)])
+            ]
+
+        case .share:
+            return [
+                line([(12, 14.2), (12, 4.6)]),
+                line([(8.4, 8.2), (12, 4.6), (15.6, 8.2)]),
+                line([(4.6, 14.6), (4.6, 19.4), (19.4, 19.4), (19.4, 14.6)])
+            ]
+
+        case .lock:
+            return [
+                roundRect(4.8, 10.4, 19.2, 20.4, 2.6),
+                arc(center: (12, 10.6), radius: 4.2, from: 180, to: 360)
+            ]
 
         case .tool:
             return [

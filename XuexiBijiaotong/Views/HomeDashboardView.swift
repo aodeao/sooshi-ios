@@ -248,10 +248,8 @@ struct ServiceTile: View {
         NavigationLink {
             ServiceView(page: ServicePage(title: text, url: url))
         } label: {
-            VStack(spacing: 8) {
-                LineIcon(glyph: glyph, size: 21, tint: tint, lineWidth: 1.7)
-                    .frame(width: 38, height: 38)
-                    .background(color, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            VStack(spacing: 9) {
+                LineIcon(glyph: glyph, size: 26, tint: tint, lineWidth: 1.8)
                 Text(text)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Theme.text)
@@ -259,10 +257,13 @@ struct ServiceTile: View {
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
             }
-            .padding(.vertical, 12)
+            .padding(.top, 15)
+            .padding(.bottom, 13)
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
-            .modifier(GlassTile())
+            .background(color, in: RoundedRectangle(cornerRadius: Theme.radiusLG, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radiusLG, style: .continuous)
+                .strokeBorder(tint.opacity(0.16), lineWidth: 1))
         }
         .buttonStyle(.plain)
     }
@@ -343,8 +344,7 @@ struct DeckPickerView: View {
                     NavigationLink { QuestionListView(deck: deck) } label: {
                         GlassCard(padding: 14) {
                             HStack(spacing: 12) {
-                                Text("📗")
-                                    .font(.system(size: 18))
+                                LineIcon(glyph: .deck, size: 20, tint: Theme.primaryDark, lineWidth: 1.7)
                                     .frame(width: 38, height: 38)
                                     .background(Theme.primarySoft, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                                 VStack(alignment: .leading, spacing: 3) {
