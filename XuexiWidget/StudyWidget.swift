@@ -32,37 +32,38 @@ struct StudyLiveWidget: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     /* logo 贴左上角 */
-                    LogoBadge(size: 26)
+                    LogoBadge(size: 34)
                         .padding(.leading, 4)
-                        .padding(.bottom, 10)
+                        .padding(.bottom, 8)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     /* 只留套名一行，把行高省给下面，避免底边被裁 */
                     Text(headline(context))
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 17, weight: .semibold))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .padding(.trailing, 4)
+                        .minimumScaleFactor(0.75)
+                        .padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 5) {
+                    VStack(spacing: 8) {
                         ProgressView(value: ratio(context))
                             .tint(.indigo)
+                            .scaleEffect(x: 1, y: 1.6, anchor: .center)
                         /* 左边是做题/背题状态，右边是进度 */
                         HStack(spacing: 8) {
                             Text(context.state.title)
-                                .font(.system(size: 11))
+                                .font(.system(size: 13))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                             Spacer(minLength: 8)
                             Text(progressText(context))
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
                     }
-                    .padding(.horizontal, 2)
-                    .padding(.bottom, 2)
+                    .padding(.horizontal, 3)
+                    .padding(.bottom, 4)
                 }
             } compactLeading: {
                 LogoBadge(size: 16)
