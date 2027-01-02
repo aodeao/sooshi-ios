@@ -37,31 +37,32 @@ struct StudyLiveWidget: Widget {
                         .padding(.bottom, 10)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    VStack(spacing: 1) {
-                        /* 正在做的那一套 */
-                        Text(headline(context))
-                            .font(.system(size: 14, weight: .semibold))
-                            .lineLimit(1)
-                        Text(context.state.title)
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                    }
+                    /* 只留套名一行，把行高省给下面，避免底边被裁 */
+                    Text(headline(context))
+                        .font(.system(size: 15, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.trailing, 4)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 5) {
                         ProgressView(value: ratio(context))
                             .tint(.indigo)
-                        /* 底部这行是进度，不再重复显示套名 */
-                        HStack(spacing: 6) {
-                            Text("进度")
+                        /* 左边是做题/背题状态，右边是进度 */
+                        HStack(spacing: 8) {
+                            Text(context.state.title)
                                 .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
+                                .lineLimit(1)
                             Spacer(minLength: 8)
                             Text(progressText(context))
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.secondary)
+                                .lineLimit(1)
                         }
                     }
+                    .padding(.horizontal, 2)
+                    .padding(.bottom, 2)
                 }
             } compactLeading: {
                 LogoBadge(size: 16)
@@ -90,25 +91,34 @@ struct StudyLiveWidget: Widget {
 }
 
 
-/* App 图标：代码画的圆角渐变底 + 书本字形，和 App 里 LogoMark 同一套几何。
-   不用 asset 图片，避免 Widget 里取不到图时显示灰块。 */
+/* App 图标：优先用打包进来的官方 logo 图（比较通那张紫底白书 + 绿勾），
+   万一取不到再退回代码画的同款几何，绝不会出现灰块。 */
 struct LogoBadge: View {
     var size: CGFloat
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+        if let ui = UIImage(named: "AppLogo") {
+            Image(uiImage: ui)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFill()
+                .frame(width: size, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+        } else {
+            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
                 .fill(LinearGradient(colors: [Color(red: 0.357, green: 0.357, blue: 0.839),
                                               Color(red: 0.486, green: 0.486, blue: 0.910)],
                                      startPoint: .topLeading,
                                      endPoint: .bottomTrailing))
-            LogoGlyph()
-                .stroke(Color.white,
-                        style: StrokeStyle(lineWidth: max(1.0, size * 0.062),
-                                           lineCap: .round, lineJoin: .round))
-                .frame(width: size * 0.62, height: size * 0.62)
+                .frame(width: size, height: size)
+                .overlay(
+                    LogoGlyph()
+                        .stroke(Color.white,
+                                style: StrokeStyle(lineWidth: max(1.0, size * 0.062),
+                                                   lineCap: .round, lineJoin: .round))
+                        .frame(width: size * 0.62, height: size * 0.62)
+                )
         }
-        .frame(width: size, height: size)
     }
 }
 
