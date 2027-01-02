@@ -1,5 +1,13 @@
 import SwiftUI
 
+/* 问问 AI 对话区高度：内容小就跟内容一样高，超过上限就滚动 */
+private struct ReviewQaHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 /* 背题：照网页 review.html —— 按科目挑（含全部题库混合背）→ 背题设置 →
    卡片（进度、题型、第几遍、标记、文章、题干、选项、译文、显示答案、问问 AI、
    不会/模糊/会了三档自评）→ 答题卡（已背/不会/标记/未背） */
